@@ -66,7 +66,7 @@ const PlanSchema = z.object({
   tips: z.array(z.string()).default([]),
 });
 
-export async function generateStudyPlan(user) {
+export async function generateStudyPlan(user, { inspiration = null } = {}) {
   const profile = await db('user_profiles').where({ user_id: user.id }).first();
   const readiness = await computeReadiness(user.id);
   const examDate = profile?.goal_exam_date ? String(profile.goal_exam_date).slice(0, 10) : null;
@@ -76,7 +76,7 @@ export async function generateStudyPlan(user) {
     purpose: 'study_plan',
     messages: studyPlanMessages({
       name: user.display_name, goal: [profile?.goal_position, profile?.goal_agency].filter(Boolean).join(' · '),
-      examDate, weeks, readiness, weakCategories: readiness.weak.map((w) => `${w.name} (${w.acc}%)`), strongCategories: readiness.strong.map((w) => w.name),
+      examDate, weeks, readiness, weakCategories: readiness.weak.map((w) => `${w.name} (${w.acc}%)`), strongCategories: readiness.strong.map((w) => w.name), inspiration,
     }),
     schema: PlanSchema,
     maxTokens: 4000,

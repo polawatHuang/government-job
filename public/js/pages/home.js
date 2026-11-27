@@ -1,5 +1,5 @@
 import { $, api, countUp, esc, getMe, jobCard, reveal, skeletons } from '../lib.js';
-import { levelBar, missionsList, readinessBlock, streakPill } from '../widgets.js';
+import { levelBar, missionsList, readinessBlock, storyCard, streakPill } from '../widgets.js';
 
 // Rotating "typing" placeholder in the hero search.
 const examples = ['นักวิชาการคอมพิวเตอร์', 'พนักงานราชการ เชียงใหม่', 'พยาบาลวิชาชีพ', 'ธุรการ วุฒิ ปวส.', 'กรมสรรพากร', 'นักวิเคราะห์นโยบายและแผน'];
@@ -41,6 +41,13 @@ const [stats, closing, newest, me] = await Promise.all([
   api('/jobs', { query: { sort: 'newest', per_page: 6 } }).catch(() => null),
   getMe(),
 ]);
+
+api('/stories', { query: { sort: 'cheers' } }).then((d) => {
+  if (!d.items.length) return;
+  $('#stories-home').classList.remove('hidden');
+  $('[data-list="stories"]').innerHTML = d.items.slice(0, 6).map(storyCard).join('');
+  reveal();
+}).catch(() => {});
 
 if (stats?.kpi) {
   document.querySelectorAll('[data-kpi]').forEach((el) => countUp(el, stats.kpi[el.dataset.kpi]));

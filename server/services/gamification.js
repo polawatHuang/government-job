@@ -28,6 +28,7 @@ export const BADGES = {
   mock_pass: { icon: '🏆', name: 'ผ่านด่านบอส', desc: 'ผ่านข้อสอบเสมือนจริง 60% ขึ้นไป' },
   missions_10: { icon: '📅', name: 'นักล่าภารกิจ', desc: 'ทำภารกิจรายวันสำเร็จ 10 ภารกิจ' },
   tutor_fan: { icon: '🤖', name: 'ศิษย์ครูติว', desc: 'คุยกับครูติว AI ครบ 20 ข้อความ' },
+  storyteller: { icon: '🌟', name: 'แรงบันดาลใจ', desc: 'แชร์เรื่องเล่าการสอบติดให้ชุมชน' },
 };
 
 // ---------- streaks ----------
@@ -220,6 +221,13 @@ export async function recordEvent(userId, type, data = {}) {
     console.error('recordEvent failed', type, e.message);
   }
   return result;
+}
+
+/** Award a badge from outside the event flow (e.g. a story got published). */
+export async function awardBadge(userId, key) {
+  const earned = [];
+  await grantBadge(userId, key, earned);
+  return earned;
 }
 
 export async function totalXp(userId) {

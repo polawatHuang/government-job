@@ -7,6 +7,10 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0b1033">
 <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="สอบติด">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -25,6 +29,12 @@
     </div>
     <div id="goal-countdown"></div>
   </section>
+
+  <div class="install-banner glass hidden" id="install-banner">
+    <img src="/img/icon-192.png" alt="" width="44" height="44" style="border-radius:12px">
+    <p><strong>ติดตั้งแอปสอบติด</strong><br><span class="muted small" id="install-hint">เปิดเร็วจากหน้าจอโฮม รับแจ้งเตือน และฝึกข้อสอบออฟไลน์</span></p>
+    <button class="btn btn--primary btn--sm" id="install-btn">ติดตั้ง</button>
+  </div>
 
   <section class="section">
     <div class="section__head reveal"><h2>⭐ ประกาศที่ฉันติดตาม</h2><a class="small" href="/jobs.html">ค้นหาเพิ่ม →</a></div>

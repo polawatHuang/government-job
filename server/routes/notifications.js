@@ -34,10 +34,10 @@ r.get('/prefs', ah(async (req, res) => {
 
 r.put('/prefs', ah(async (req, res) => {
   const body = z.object({
-    email_enabled: z.boolean(), push_enabled: z.boolean(),
+    email_enabled: z.boolean(), push_enabled: z.boolean(), line_enabled: z.boolean().default(true),
     types: z.partialRecord(z.enum(Object.keys(NOTIFICATION_TYPES)), z.boolean()).default({}),
   }).parse(req.body);
-  await db('notification_prefs').insert({ user_id: req.user.id, email_enabled: body.email_enabled, push_enabled: body.push_enabled, types: JSON.stringify(body.types) })
+  await db('notification_prefs').insert({ user_id: req.user.id, email_enabled: body.email_enabled, push_enabled: body.push_enabled, line_enabled: body.line_enabled, types: JSON.stringify(body.types) })
     .onConflict('user_id').merge();
   ok(res, body);
 }));

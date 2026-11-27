@@ -3,7 +3,9 @@ import { z } from 'zod';
 import { db } from '../db.js';
 import { ah, ok, HttpError } from '../middleware/http.js';
 import { requireUser } from '../middleware/auth.js';
-import { answerQuestion, attemptView, createAttempt, dueReviewIds, loadAttempt, MOCK_BLUEPRINT, PASS_PERCENT, submitAttempt, userCategoryStats } from '../services/exams.js';
+import { answerQuestion, attemptView, createAttempt, dueReviewIds, loadAttempt, MOCK_BLUEPRINT, PASS_PERCENT, shuffle, submitAttempt, updateStats, userCategoryStats } from '../services/exams.js';
+import { recordEvent } from '../services/gamification.js';
+import { todayBangkok } from '../lib/util.js';
 import { serializeQuestion } from '../services/questions.js';
 import { withQuota } from '../services/plans.js';
 import { cached, chat } from '../ai/minimax.js';
@@ -81,6 +83,46 @@ r.post('/questions/:id/explain', ah(async (req, res) => {
   const run = () => cached('explain', key, async () => (await chat({ purpose: 'explain', messages: explainMessages({ question, style }), maxTokens: 1500 })).content);
   const text = hit ? JSON.parse(hit.value) : await withQuota(req.user.id, 'explain', run);
   ok(res, { explanation: text });
+}));
+
+/**
+ * Offline practice pack: due-for-review first, then unseen questions, with keys and explanations
+ * (it's self-study, graded on the device). XP for synced offline answers is capped and flat.
+ */
+const OFFLINE_PACK_SIZE = 30;
+const OFFLINE_DAILY_SYNC = 50;
+r.get('/offline-pack', ah(async (req, res) => {
+  const due = await dueReviewIds(req.user.id, OFFLINE_PACK_SIZE);
+  const seen = new Set((await db('user_question_stats').where({ user_id: req.user.id }).select('question_id')).map((x) => x.question_id));
+  const unseen = shuffle((await db('questions').where({ status: 'approved' }).select('id')).map((x) => x.id).filter((id) => !seen.has(id) && !due.includes(id)));
+  const ids = [...due, ...unseen].slice(0, OFFLINE_PACK_SIZE);
+  if (ids.length < OFFLINE_PACK_SIZE) ids.push(...shuffle([...seen].filter((id) => !ids.includes(id))).slice(0, OFFLINE_PACK_SIZE - ids.length));
+  const rows = ids.length ? await db('questions as q').join('exam_categories as c', 'c.id', 'q.category_id').whereIn('q.id', ids).where('q.status', 'approved').select('q.*', 'c.name_th as category_name') : [];
+  ok(res, { fetched_at: new Date().toISOString(), questions: rows.map((q) => ({ ...serializeQuestion(q, { withAnswer: true }), category_name: q.category_name })) });
+}));
+
+r.post('/offline-sync', ah(async (req, res) => {
+  const { answers } = z.object({ answers: z.array(z.object({ qid: z.number().int().positive(), choice: z.number().int().min(0).max(3) })).max(200) }).parse(req.body);
+  const day = todayBangkok();
+  const row = await db('usage_counters').where({ user_id: req.user.id, feature: 'offline_sync', day }).first();
+  const room = Math.max(0, OFFLINE_DAILY_SYNC - (row?.count || 0));
+  let synced = 0;
+  let xp = 0;
+  for (const a of answers.slice(0, room)) {
+    const q = await db('questions').where({ id: a.qid, status: 'approved' }).first('id', 'answer_index', 'category_id');
+    if (!q) continue;
+    const correct = a.choice === q.answer_index;
+    await updateStats(req.user.id, q.id, correct);
+    // Flat XP: the device knew the answer key, so correctness earns no bonus here.
+    const g = await recordEvent(req.user.id, 'answer', { correct: false, category_id: q.category_id, mode: 'offline', ref: `offline:${q.id}` });
+    xp += g.xp;
+    synced++;
+  }
+  if (synced) {
+    if (row) await db('usage_counters').where({ user_id: req.user.id, feature: 'offline_sync', day }).increment('count', synced);
+    else await db('usage_counters').insert({ user_id: req.user.id, feature: 'offline_sync', day, count: synced });
+  }
+  ok(res, { synced, skipped: answers.length - synced, xp });
 }));
 
 export default r;

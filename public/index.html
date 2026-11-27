@@ -10,6 +10,10 @@
 <meta property="og:image" content="/img/og.svg">
 <meta name="theme-color" content="#0b1033">
 <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="สอบติด">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -47,6 +51,8 @@
     <div class="kpi glass reveal"><span class="kpi__icon">✨</span><span class="kpi__label">เปิดใหม่สัปดาห์นี้</span><strong class="kpi__value" data-kpi="new_7d">0</strong><span class="kpi__sub">ประกาศ</span></div>
   </section>
 
+  <p class="reveal" style="text-align:center;margin-top:-12px"><a href="/dashboard.html" class="small">📊 ดูภาพรวมตลาดงานภาครัฐทั้งหมด →</a></p>
+
   <section class="section hidden" id="for-you">
     <div class="section__head reveal"><h2><span class="ai-badge">✦</span> ตรงกับคุณ</h2><a href="/me.html" class="small">แผนของฉัน →</a></div>
     <div class="hscroll" data-list="for-you"></div>
@@ -60,6 +66,11 @@
   <section class="section">
     <div class="section__head reveal"><h2>✨ เปิดรับล่าสุด</h2><a href="/jobs.html?sort=newest" class="small">ดูทั้งหมด →</a></div>
     <div class="jobs-list jobs-list--grid" data-list="newest"></div>
+  </section>
+
+  <section class="section hidden" id="stories-home">
+    <div class="section__head reveal"><h2>🌟 เรื่องเล่าคนสอบติด</h2><a href="/stories.html" class="small">อ่านทั้งหมด →</a></div>
+    <div class="hscroll" data-list="stories"></div>
   </section>
 
   <section class="section">

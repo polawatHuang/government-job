@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>แชร์เรื่องเล่าการสอบติด | สอบติด.ไทย</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b1033">
+<link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="สอบติด">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/app.css?v=1">
+</head>
+<body data-page="story-new">
+<div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+<header id="app-header"></header>
+<main id="main" class="container">
+  <form id="story-form" class="card" style="max-width:760px;margin:18px auto" novalidate>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h1 style="font-size:1.6rem;margin:0" id="form-title">แชร์เรื่องของคุณ 🌟</h1><a class="btn btn--ghost btn--sm btn--icon" href="/stories.html" aria-label="ยกเลิก">✕</a></div>
+    <p class="muted">เรื่องของคุณอาจเป็นแรงผลักดันให้ใครอีกหลายคนสอบติด ระบบจะตรวจเนื้อหาก่อนเผยแพร่</p>
+    <div class="form-grid">
+      <label class="field"><span>หน่วยงานที่สอบติด *</span><input class="input" name="agency" required maxlength="191" placeholder="เช่น กรมสรรพากร"></label>
+      <label class="field"><span>ตำแหน่ง *</span><input class="input" name="position" required maxlength="191" placeholder="เช่น นักวิชาการภาษีปฏิบัติการ"></label>
+      <label class="field"><span>ปีที่สอบ (พ.ศ.)</span><input class="input" name="exam_year" type="number" min="2540" max="2600" inputmode="numeric"></label>
+      <label class="field"><span>เตรียมตัวกี่เดือน</span><input class="input" name="prep_months" type="number" min="0" max="120" inputmode="numeric"></label>
+    </div>
+    <label class="field"><span>หัวข้อ *</span><input class="input" name="title" required maxlength="191" placeholder="เช่น จากพนักงานบริษัท สู่ข้าราชการใน 6 เดือน"></label>
+    <label class="field"><span>เล่าเรื่องของคุณ *</span><textarea class="input" name="body" rows="9" required maxlength="8000" placeholder="เริ่มเตรียมตัวยังไง เจออุปสรรคอะไร ผ่านมาได้ยังไง..."></textarea></label>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:-6px 0 14px"><span class="small muted" id="body-count">0/8000</span>
+      <button type="button" class="btn btn--ghost btn--sm" id="polish"><span class="ai-badge">✦</span> ให้ AI ช่วยเกลา</button></div>
+    <label class="field"><span>เทคนิคที่อยากแนะนำ (บรรทัดละข้อ)</span><textarea class="input" name="tips" rows="4" placeholder="ทำข้อสอบเสมือนจริงสัปดาห์ละ 2 ชุด&#10;ทบทวนข้อผิดทุกเช้า"></textarea></label>
+    <div class="field"><span>ฟีเจอร์ที่ช่วยคุณ</span><div class="feature-checks" id="features"></div></div>
+    <div class="field" id="photos-field"><span>รูปภาพ (สูงสุด 4 รูป)</span><div class="photo-pick" id="photos"></div><span class="small muted">🔒 ระบบลบข้อมูลตำแหน่ง GPS และข้อมูลแฝงในรูปให้อัตโนมัติ</span></div>
+    <div class="field" id="proof-field"><span>หลักฐานการสอบติด (ไม่บังคับ · เห็นเฉพาะผู้ดูแล)</span>
+      <label class="dropzone" style="padding:16px"><input type="file" accept="image/*" id="proof" hidden><span>📄 แนบภาพประกาศรายชื่อ เพื่อรับป้าย "ยืนยันแล้ว"</span><span class="small muted" id="proof-name">ปิดบังเลขบัตรประชาชนก่อนแนบ · ลบทิ้งหลังตรวจ</span></label></div>
+    <label class="check"><input type="checkbox" name="consent"><span>ฉันเป็นเจ้าของเรื่องนี้ มีสิทธิ์เผยแพร่รูปภาพ และรูปไม่มีข้อมูลส่วนตัวของผู้อื่น ยอมรับ<a href="/terms.html#community" target="_blank">แนวทางชุมชน</a></span></label>
+    <p class="form-error" id="form-error" role="alert"></p>
+    <button class="btn btn--primary btn--glow btn--block" id="submit">ส่งเรื่องเล่า</button>
+  </form>
+</main>
+<footer id="app-footer"></footer>
+<nav id="app-tabbar" aria-label="เมนูหลัก"></nav>
+<script type="module" src="/js/app.js?v=1"></script>
+</body>
+</html>

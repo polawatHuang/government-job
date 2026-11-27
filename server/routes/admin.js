@@ -10,6 +10,9 @@ import { parseJson, todayBangkok } from '../lib/util.js';
 import { generateQuestions, insertManualQuestion, QuestionInput, questionHash, verifyQuestion } from '../services/questions.js';
 import { grantSubscription, purchasablePlans } from '../services/plans.js';
 import { paymentView } from '../services/billing.js';
+import { onStatusChange, serializeStory } from '../services/stories.js';
+import { deleteImage, readImage } from '../services/media.js';
+import { notify } from '../services/notify.js';
 
 const r = Router();
 r.use(requireUser, requireAdmin);
@@ -229,6 +232,87 @@ r.post('/subscriptions', ah(async (req, res) => {
   const result = await grantSubscription({ userId: user.id, plan: body.plan, days: body.days || plan.days, grantedBy: 'admin' });
   await audit(req, 'subscription_grant', `user:${user.id}`, { plan: body.plan, days: body.days || plan.days, note: body.note });
   ok(res, result, 201);
+}));
+
+// --- community moderation ---
+r.get('/stories', ah(async (req, res) => {
+  const tab = z.enum(['pending', 'published', 'rejected', 'hidden', 'verify']).default('pending').parse(req.query.status);
+  const q = db('stories as s').join('users as u', 'u.id', 's.user_id').orderBy('s.id', 'desc').limit(100).select('s.*', 'u.display_name', 'u.email');
+  if (tab === 'verify') q.where('s.verified', 'pending'); else q.where('s.status', tab);
+  const rows = await q;
+  const imgs = rows.length ? await db('story_images').whereIn('story_id', rows.map((x) => x.id)).orderBy('sort') : [];
+  const counts = Object.fromEntries((await db('stories').select('status').count({ n: 'id' }).groupBy('status')).map((x) => [x.status, Number(x.n)]));
+  counts.verify = Number((await db('stories').where({ verified: 'pending' }).count({ n: 'id' }).first()).n);
+  ok(res, {
+    counts,
+    items: rows.map((x) => ({
+      ...serializeStory(x, imgs.filter((i) => i.story_id === x.id)), status: x.status, verification: x.verified, email: x.email,
+      moderation_note: x.moderation_note, ai_flags: parseJson(x.ai_flags, []), has_proof: Boolean(x.proof_file),
+    })),
+  });
+}));
+
+r.put('/stories/:id', ah(async (req, res) => {
+  const { status, note } = z.object({ status: z.enum(['published', 'rejected', 'hidden', 'pending']), note: z.string().max(500).optional() }).parse(req.body);
+  const s = await db('stories').where({ id: Number(req.params.id) }).first();
+  if (!s) throw new HttpError(404, 'ไม่พบเรื่องเล่า');
+  await db('stories').where({ id: s.id }).update({ status, moderation_note: note ?? s.moderation_note, updated_at: now(), ...(status === 'published' && !s.published_at ? { published_at: now() } : {}) });
+  if (status !== s.status) await onStatusChange(s.user_id, s.id, status, note);
+  await audit(req, 'story_status', `story:${s.id}`, { status, note });
+  ok(res, true);
+}));
+
+/** Proof images are private: only admins can view them, and they are deleted once reviewed. */
+r.get('/stories/:id/proof', ah(async (req, res) => {
+  const s = await db('stories').where({ id: Number(req.params.id) }).first('proof_file');
+  const buf = s?.proof_file ? await readImage('proofs', s.proof_file) : null;
+  if (!buf) throw new HttpError(404, 'ไม่มีหลักฐาน');
+  res.set({ 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-store' }).send(buf);
+}));
+
+r.post('/stories/:id/verify', ah(async (req, res) => {
+  const { verified } = z.object({ verified: z.boolean() }).parse(req.body);
+  const s = await db('stories').where({ id: Number(req.params.id) }).first();
+  if (!s) throw new HttpError(404, 'ไม่พบเรื่องเล่า');
+  await deleteImage('proofs', s.proof_file);
+  await db('stories').where({ id: s.id }).update({ verified: verified ? 'verified' : 'rejected', proof_file: null, updated_at: now() });
+  if (verified) await notify(s.user_id, { type: 'community', title: '✅ ยืนยันแล้วว่าคุณสอบติด!', body: 'เรื่องเล่าของคุณได้ป้าย "ยืนยันแล้ว" ขอบคุณที่ช่วยให้ชุมชนน่าเชื่อถือ', url: `/story.html?id=${s.id}`, dedupe: `verified:${s.id}` });
+  await audit(req, 'story_verify', `story:${s.id}`, { verified });
+  ok(res, true);
+}));
+
+r.get('/reports', ah(async (req, res) => {
+  const rows = await db('reports as r').join('users as u', 'u.id', 'r.user_id').whereNull('r.resolved_at').orderBy('r.id', 'desc').limit(100)
+    .select('r.*', 'u.display_name as reporter');
+  const storyIds = rows.filter((x) => x.target_type === 'story').map((x) => x.target_id);
+  const commentIds = rows.filter((x) => x.target_type === 'comment').map((x) => x.target_id);
+  const stories = new Map((storyIds.length ? await db('stories').whereIn('id', storyIds).select('id', 'title', 'status') : []).map((x) => [x.id, x]));
+  const comments = new Map((commentIds.length ? await db('comments').whereIn('id', commentIds).select('id', 'body', 'story_id', 'status') : []).map((x) => [x.id, x]));
+  ok(res, rows.map((x) => ({ ...x, target: x.target_type === 'story' ? stories.get(x.target_id) : comments.get(x.target_id) })));
+}));
+
+r.post('/reports/:id/resolve', ah(async (req, res) => {
+  const { action } = z.object({ action: z.enum(['dismiss', 'hide']) }).parse(req.body);
+  const rep = await db('reports').where({ id: Number(req.params.id) }).first();
+  if (!rep) throw new HttpError(404, 'ไม่พบรายงาน');
+  if (action === 'hide') await db(rep.target_type === 'story' ? 'stories' : 'comments').where({ id: rep.target_id }).update({ status: 'hidden' });
+  else if (rep.target_type === 'story') await db('stories').where({ id: rep.target_id, status: 'pending' }).update({ status: 'published' });
+  else await db('comments').where({ id: rep.target_id, status: 'pending' }).update({ status: 'published' });
+  await db('reports').where({ target_type: rep.target_type, target_id: rep.target_id }).whereNull('resolved_at').update({ resolved_at: now(), resolution: action });
+  await audit(req, 'report_resolve', `${rep.target_type}:${rep.target_id}`, { action });
+  ok(res, true);
+}));
+
+r.get('/comments', ah(async (_req, res) => {
+  ok(res, await db('comments as c').join('users as u', 'u.id', 'c.user_id').where('c.status', 'pending').orderBy('c.id', 'desc').limit(100)
+    .select('c.id', 'c.body', 'c.story_id', 'c.created_at', 'u.display_name'));
+}));
+
+r.put('/comments/:id', ah(async (req, res) => {
+  const { status } = z.object({ status: z.enum(['published', 'hidden']) }).parse(req.body);
+  await db('comments').where({ id: Number(req.params.id) }).update({ status });
+  await audit(req, 'comment_status', `comment:${req.params.id}`, { status });
+  ok(res, true);
 }));
 
 export default r;

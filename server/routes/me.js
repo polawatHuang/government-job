@@ -8,6 +8,7 @@ import { serializePosting } from '../services/postings.js';
 import { SearchQuery } from '../services/search.js';
 import { parseJson, todayBangkok } from '../lib/util.js';
 import { recordEvent } from '../services/gamification.js';
+import { deleteImage } from '../services/media.js';
 
 const r = Router();
 r.use(requireUser);
@@ -115,22 +116,38 @@ r.get('/export', ah(async (req, res) => {
     db('xp_ledger').where({ user_id: uid }), db('user_badges').where({ user_id: uid }), db('user_missions').where({ user_id: uid }),
     db('study_plans').where({ user_id: uid }), db('notifications').where({ user_id: uid }),
   ]);
+  const [stories, storyComments] = await Promise.all([
+    db('stories').where({ user_id: uid }).select('id', 'agency', 'position', 'exam_year', 'prep_months', 'title', 'body', 'tips', 'status', 'verified', 'created_at'),
+    db('comments').where({ user_id: uid }).select('id', 'story_id', 'body', 'created_at'),
+  ]);
   const messages = conversations.length ? await db('tutor_messages').whereIn('conversation_id', conversations.map((c) => c.id)) : [];
   res.setHeader('Content-Disposition', 'attachment; filename="my-data.json"');
-  ok(res, { user, profile, saved_jobs: saved, saved_searches: searches, exam_attempts: attempts, question_stats: stats, tutor_conversations: conversations, tutor_messages: messages, subscriptions, payments, xp_ledger: xp, badges, missions, study_plans: plans, notifications });
+  ok(res, { user, profile, saved_jobs: saved, saved_searches: searches, exam_attempts: attempts, question_stats: stats, tutor_conversations: conversations, tutor_messages: messages, subscriptions, payments, xp_ledger: xp, badges, missions, study_plans: plans, notifications, stories, comments: storyComments });
 }));
 
 /** PDPA: delete account and all personal data. */
 r.delete('/account', ah(async (req, res) => {
   const uid = req.user.id;
   await db.transaction(async (trx) => {
+    // Stories own image files on disk; remove them with the rows.
+    const storyRows = await trx('stories').where({ user_id: uid }).select('id', 'proof_file');
+    if (storyRows.length) {
+      const imgs = await trx('story_images').whereIn('story_id', storyRows.map((x) => x.id)).select('file');
+      for (const i of imgs) await deleteImage('stories', i.file);
+      for (const x of storyRows) await deleteImage('proofs', x.proof_file);
+      await trx('story_images').whereIn('story_id', storyRows.map((x) => x.id)).del();
+      await trx('story_reactions').whereIn('story_id', storyRows.map((x) => x.id)).del();
+      await trx('comments').whereIn('story_id', storyRows.map((x) => x.id)).del();
+      await trx('stories').where({ user_id: uid }).del();
+    }
     const convIds = (await trx('tutor_conversations').where({ user_id: uid }).select('id')).map((c) => c.id);
     if (convIds.length) await trx('tutor_messages').whereIn('conversation_id', convIds).del();
     const attemptIds = (await trx('exam_attempts').where({ user_id: uid }).select('id')).map((a) => a.id);
     if (attemptIds.length) await trx('attempt_answers').whereIn('attempt_id', attemptIds).del();
     for (const t of ['saved_jobs', 'saved_searches', 'user_profiles', 'sessions', 'exam_attempts', 'user_question_stats',
       'tutor_conversations', 'usage_counters', 'subscriptions', 'payments', 'xp_ledger', 'user_streaks', 'user_missions',
-      'user_badges', 'study_plans', 'notifications', 'notification_prefs', 'push_subscriptions']) await trx(t).where({ user_id: uid }).del();
+      'user_badges', 'study_plans', 'notifications', 'notification_prefs', 'push_subscriptions', 'story_reactions', 'comments',
+      'reports', 'line_links', 'line_link_codes']) await trx(t).where({ user_id: uid }).del();
     await trx('users').where({ id: uid }).del();
     await trx('audit_log').insert({ action: 'account_deleted', target: `user:${uid}` });
   });

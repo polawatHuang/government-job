@@ -4,6 +4,7 @@ import * as webpush from 'web-push';
 import { db, now } from '../db.js';
 import { config } from '../config.js';
 import { escapeHtml, parseJson, sha256 } from '../lib/util.js';
+import { lineEnabled, pushText } from './line.js';
 
 const env = (k, d = '') => process.env[k] ?? d;
 
@@ -12,6 +13,7 @@ export const NOTIFICATION_TYPES = {
   closing_soon: 'ประกาศที่ติดตามใกล้ปิดรับสมัคร',
   exam_soon: 'ใกล้ถึงวันสอบ',
   streak_risk: 'เตือนก่อน streak ขาด',
+  community: 'ชุมชน: เรื่องเล่าและคอมเมนต์',
   account: 'บัญชีและการชำระเงิน',
 };
 
@@ -34,7 +36,7 @@ function ensureVapid() {
 
 export async function getPrefs(userId) {
   const p = await db('notification_prefs').where({ user_id: userId }).first();
-  return { email_enabled: p ? Boolean(p.email_enabled) : true, push_enabled: p ? Boolean(p.push_enabled) : true, types: parseJson(p?.types, {}) };
+  return { email_enabled: p ? Boolean(p.email_enabled) : true, push_enabled: p ? Boolean(p.push_enabled) : true, line_enabled: p ? p.line_enabled == null || Boolean(p.line_enabled) : true, types: parseJson(p?.types, {}) };
 }
 
 async function sendPush(userId, n) {
@@ -85,6 +87,12 @@ export async function notify(userId, n) {
   const update = {};
   try { if (prefs.push_enabled && pushEnabled() && (await sendPush(userId, n))) update.pushed_at = now(); } catch (e) { console.error('push error', e.message); }
   try { if (prefs.email_enabled && emailEnabled() && (await sendEmail(userId, n))) update.emailed_at = now(); } catch (e) { console.error('email error', e.message); }
+  try {
+    if (prefs.line_enabled && lineEnabled()) {
+      const link = await db('line_links').where({ user_id: userId }).first('line_user_id');
+      if (link) { await pushText(link.line_user_id, `${n.title}${n.body ? `\n${n.body}` : ''}${n.url ? `\n${config.appUrl}${n.url}` : ''}`); update.lined_at = now(); }
+    }
+  } catch (e) { console.error('LINE push error', e.message); }
   if (nid && Object.keys(update).length) await db('notifications').where({ id: nid }).update(update);
   return true;
 }

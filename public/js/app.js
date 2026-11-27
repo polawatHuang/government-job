@@ -6,30 +6,34 @@ const ICONS = {
   search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
   chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
   exam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l1 2h3v16H5V5h3z"/><path d="m9 13 2 2 4-4"/></svg>',
+  heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-9.2-8.6C1.3 8.5 3 5 6.4 5c2 0 3.3 1.1 4 2.3h3.2C14.3 6.1 15.6 5 17.6 5 21 5 22.7 8.5 21.2 11.4 19 15.6 12 20 12 20z"/></svg>',
   user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
 };
-const TABS = [
+// Desktop nav shows everything; the mobile tab bar keeps the 5 most used (dashboard is linked from home).
+const NAV = [
   ['/', 'หน้าแรก', 'home', 'home'],
   ['/jobs.html', 'ค้นหางาน', 'search', 'jobs'],
   ['/exam.html', 'ฝึกสอบ', 'exam', 'exam'],
+  ['/stories.html', 'เรื่องเล่า', 'heart', 'stories'],
   ['/dashboard.html', 'ภาพรวม', 'chart', 'dashboard'],
   ['/me.html', 'ของฉัน', 'user', 'me'],
 ];
+const TABS = NAV.filter(([, , , key]) => key !== 'dashboard');
 
 async function shell() {
   const page = document.body.dataset.page || '';
-  const SECTION = { job: 'jobs', 'exam-take': 'exam', tutor: 'exam', pricing: 'me' };
+  const SECTION = { 'exam-offline': 'exam', offline: 'home', job: 'jobs', 'exam-take': 'exam', tutor: 'exam', pricing: 'me', story: 'stories', 'story-new': 'stories' };
   const cur = (key) => (key === page || SECTION[page] === key ? ' aria-current="page"' : '');
   const header = $('#app-header');
   header.className = 'header';
   header.innerHTML = `<div class="container header__in">
     <a class="logo" href="/"><span class="logo__mark">ส</span><span>สอบติด<span class="grad-text">.ไทย</span></span></a>
-    <nav class="nav">${TABS.map(([href, label, , key]) => `<a href="${href}"${cur(key)}>${label}</a>`).join('')}</nav>
+    <nav class="nav">${NAV.map(([href, label, , key]) => `<a href="${href}"${cur(key)}>${label}</a>`).join('')}</nav>
     <div class="header__right" id="header-right"><a class="btn btn--primary btn--sm" href="/auth.html">เข้าสู่ระบบ</a></div>
   </div>`;
   const tabbar = $('#app-tabbar');
   // Focused flows (sign-in, onboarding) hide the tab bar so the form owns the screen.
-  if (['auth', 'onboarding', 'exam-take'].includes(page)) document.body.classList.add('no-tabbar');
+  if (['auth', 'onboarding', 'exam-take', 'story-new'].includes(page)) document.body.classList.add('no-tabbar');
   tabbar.className = 'tabbar';
   tabbar.innerHTML = TABS.map(([href, label, icon, key]) => `<a href="${href}"${cur(key)}>${ICONS[icon]}<span>${label}</span></a>`).join('');
   $('#app-footer').innerHTML = `<div class="footer"><div class="container footer__in">
@@ -81,7 +85,23 @@ async function bell() {
   document.addEventListener('click', (e) => { if (!e.target.closest('#notif-panel')) $('#notif-panel')?.remove(); });
 }
 
-await shell();
+// ---------- PWA: service worker, install prompt, offline badge ----------
+if ('serviceWorker' in navigator) {
+  addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch((e) => console.warn('SW', e)));
+}
+// Kept on window so page modules can offer an "install app" button.
+window.__pwa = { event: null };
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__pwa.event = e; document.dispatchEvent(new CustomEvent('pwa:installable')); });
+function offlineBadge() {
+  const old = $('.offline-badge');
+  if (old) old.outerHTML = '';
+  if (!navigator.onLine) document.body.insertAdjacentHTML('beforeend', '<div class="offline-badge" role="status">📴 ออฟไลน์ · <a href="/exam-offline.html" style="color:inherit;text-decoration:underline">ฝึกข้อสอบออฟไลน์</a></div>');
+}
+addEventListener('online', offlineBadge);
+addEventListener('offline', offlineBadge);
+
+await shell().catch(() => {});
+offlineBadge();
 bell();
 // Reveal static content right away; page modules may wait on the network (APIs, CDN charts).
 reveal();

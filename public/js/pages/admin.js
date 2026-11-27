@@ -270,6 +270,57 @@ body.addEventListener('click', async (e) => {
   } catch (ex) { toast(ex.message, 'error'); btn.disabled = false; }
 });
 
+// ---------------- community ----------------
+let cTab = 'pending';
+async function renderCommunity() {
+  const views = [['pending', 'รอตรวจ'], ['verify', 'รอยืนยันหลักฐาน'], ['reports', 'รายงาน'], ['comments', 'คอมเมนต์รอตรวจ'], ['published', 'เผยแพร่แล้ว'], ['rejected', 'ไม่ผ่าน'], ['hidden', 'ซ่อน']];
+  let html = '';
+  if (cTab === 'reports') {
+    const rows = await api('/admin/reports');
+    html = rows.length ? rows.map((r) => `<article class="card" data-report="${r.id}"><p class="small muted">${r.target_type === 'story' ? 'เรื่องเล่า' : 'คอมเมนต์'} #${r.target_id} · รายงานโดย ${esc(r.reporter)}</p>
+      <p><strong>${esc(r.target?.title || r.target?.body || '(ถูกลบแล้ว)')}</strong></p><p class="small">เหตุผล: ${esc(r.reason)}</p>
+      <div style="display:flex;gap:6px"><button class="btn btn--danger btn--sm" data-resolve="hide">ซ่อนเนื้อหา</button><button class="btn btn--ghost btn--sm" data-resolve="dismiss">ไม่มีปัญหา</button>
+      ${r.target_type === 'story' ? `<a class="btn btn--ghost btn--sm" href="/story.html?id=${r.target_id}" target="_blank">เปิดดู ↗</a>` : ''}</div></article>`).join('') : '<div class="empty card"><p class="muted">ไม่มีรายงานค้าง</p></div>';
+  } else if (cTab === 'comments') {
+    const rows = await api('/admin/comments');
+    html = rows.length ? rows.map((c) => `<article class="card" data-comment="${c.id}"><p class="small muted">${esc(c.display_name)} · เรื่อง #${c.story_id}</p><p>${esc(c.body)}</p>
+      <div style="display:flex;gap:6px"><button class="btn btn--primary btn--sm" data-cstatus="published">อนุมัติ</button><button class="btn btn--danger btn--sm" data-cstatus="hidden">ซ่อน</button></div></article>`).join('') : '<div class="empty card"><p class="muted">ไม่มีคอมเมนต์รอตรวจ</p></div>';
+  } else {
+    const d = await api('/admin/stories', { query: { status: cTab } });
+    html = d.items.length ? d.items.map((s) => `<article class="card" data-story="${s.id}">
+      <div class="chips"><span class="chip">${esc(s.status)}</span>${s.verification !== 'none' ? `<span class="chip chip--info">หลักฐาน: ${esc(s.verification)}</span>` : ''}${s.ai_flags.map((f) => `<span class="chip chip--danger">${esc(f)}</span>`).join('')}</div>
+      <h3>${esc(s.title)}</h3><p class="small muted">${esc(s.author)} (${esc(s.email)}) · ${esc(s.position)} · ${esc(s.agency)}</p>
+      ${s.moderation_note ? `<p class="small" style="color:var(--warn)">🤖 ${esc(s.moderation_note)}</p>` : ''}
+      <details><summary class="small">อ่านเนื้อหา</summary><p style="white-space:pre-line">${esc(s.body)}</p>${s.tips.length ? `<ul class="bullets small">${s.tips.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+        <div class="photo-pick">${s.images.map((i) => `<div class="slot"><img src="${i.url}" alt=""></div>`).join('')}</div></details>
+      ${s.has_proof && cTab === 'verify' ? `<details style="margin-top:8px"><summary class="small">ดูหลักฐาน (ลบอัตโนมัติหลังตัดสิน)</summary><img src="/api/admin/stories/${s.id}/proof" alt="หลักฐาน" style="max-height:420px;border-radius:12px;margin-top:8px"></details>` : ''}
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
+        ${cTab === 'verify' ? '<button class="btn btn--primary btn--sm" data-verify="true">✓ ยืนยันสอบติด</button><button class="btn btn--danger btn--sm" data-verify="false">หลักฐานไม่ผ่าน</button>' : ''}
+        ${s.status !== 'published' ? '<button class="btn btn--primary btn--sm" data-sstatus="published">เผยแพร่</button>' : ''}
+        ${s.status !== 'rejected' ? '<button class="btn btn--danger btn--sm" data-sstatus="rejected">ไม่ผ่าน</button>' : ''}
+        ${s.status === 'published' ? '<button class="btn btn--ghost btn--sm" data-sstatus="hidden">ซ่อน</button>' : ''}
+      </div></article>`).join('') : '<div class="empty card"><p class="muted">ไม่มีรายการ</p></div>';
+  }
+  body.innerHTML = `<div class="admin-tabs">${views.map(([k, l]) => `<button class="chip chip--btn" data-ctab="${k}" aria-pressed="${k === cTab}">${l}</button>`).join('')}</div><div style="display:grid;gap:12px">${html}</div>`;
+  $$('[data-ctab]').forEach((b) => b.addEventListener('click', () => { cTab = b.dataset.ctab; renderCommunity(); }));
+}
+
+body.addEventListener('click', async (e) => {
+  const btn = e.target.closest('button');
+  if (!btn || tab !== 'community') return;
+  try {
+    const story = btn.closest('[data-story]')?.dataset.story;
+    if (btn.dataset.sstatus) {
+      const note = btn.dataset.sstatus === 'rejected' ? prompt('เหตุผล (ผู้เขียนจะเห็น)') || undefined : undefined;
+      await api(`/admin/stories/${story}`, { method: 'PUT', body: { status: btn.dataset.sstatus, note } });
+    }
+    if (btn.dataset.verify) await api(`/admin/stories/${story}/verify`, { method: 'POST', body: { verified: btn.dataset.verify === 'true' } });
+    if (btn.dataset.resolve) await api(`/admin/reports/${btn.closest('[data-report]').dataset.report}/resolve`, { method: 'POST', body: { action: btn.dataset.resolve } });
+    if (btn.dataset.cstatus) await api(`/admin/comments/${btn.closest('[data-comment]').dataset.comment}`, { method: 'PUT', body: { status: btn.dataset.cstatus } });
+    if (btn.dataset.sstatus || btn.dataset.verify || btn.dataset.resolve || btn.dataset.cstatus) { toast('บันทึกแล้ว'); renderCommunity(); }
+  } catch (ex) { toast(ex.message, 'error'); }
+});
+
 // ---------------- payments ----------------
 async function renderPayments() {
   const d = await api('/admin/payments');
@@ -309,6 +360,7 @@ async function render() {
     else if (tab === 'system') await renderSystem();
     else if (tab === 'questions') await renderQuestions();
     else if (tab === 'payments') await renderPayments();
+    else if (tab === 'community') await renderCommunity();
     else { await renderPostings(tab); loadOverview(); }
   } catch (e) { body.innerHTML = `<div class="card">${esc(e.message)}</div>`; }
 }

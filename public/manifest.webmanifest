@@ -1,0 +1,23 @@
+{
+  "name": "สอบติด.ไทย — หางานราชการ ฝึกสอบด้วย AI",
+  "short_name": "สอบติด",
+  "description": "หางานราชการ อ่านประกาศด้วย AI ฝึกข้อสอบภาค ก. และติวกับครู AI",
+  "lang": "th",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5f6fb",
+  "theme_color": "#4338ca",
+  "categories": ["education", "productivity"],
+  "icons": [
+    { "src": "/img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "ฝึกข้อสอบ", "url": "/exam.html#start-practice", "icons": [{ "src": "/img/icon-192.png", "sizes": "192x192" }] },
+    { "name": "ค้นหางาน", "url": "/jobs.html", "icons": [{ "src": "/img/icon-192.png", "sizes": "192x192" }] },
+    { "name": "ครูติว AI", "url": "/tutor.html", "icons": [{ "src": "/img/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

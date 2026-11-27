@@ -66,3 +66,15 @@ export function studyPlanBlock(p) {
       <ul>${w.daily.map((d) => `<li>${esc(d)}</li>`).join('')}</ul></div>`).join('')}
     ${p.plan.tips.length ? `<p class="small"><strong>💡 เคล็ดลับ</strong></p><ul class="bullets small">${p.plan.tips.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}`;
 }
+
+export function storyCard(s) {
+  const img = s.images[0];
+  return `<a class="story-card reveal" href="/story.html?id=${s.id}">
+    ${img ? `<div class="story-card__img" style="aspect-ratio:${img.width}/${img.height}"><img src="${img.url}" alt="" loading="lazy"></div>` : '<div class="story-card__img story-card__img--empty">🎉</div>'}
+    <div class="story-card__body">
+      <div class="chips">${s.verified ? '<span class="chip chip--ok">✓ ยืนยันแล้ว</span>' : ''}<span class="chip">${esc(s.agency)}</span></div>
+      <h3>${esc(s.title)}</h3>
+      <p class="muted small">${esc(s.position)}${s.prep_months ? ` · เตรียมตัว ${s.prep_months} เดือน` : ''}</p>
+      <div class="story-card__foot"><span class="small">โดย ${esc(s.author)}</span><span class="small">💜 ${s.cheers}</span></div>
+    </div></a>`;
+}

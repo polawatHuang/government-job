@@ -199,7 +199,7 @@ export function smartSearchMessages({ query, provinces, jobTypes, education, tod
   ];
 }
 
-export function studyPlanMessages({ name, goal, examDate, weeks, readiness, weakCategories, strongCategories }) {
+export function studyPlanMessages({ name, goal, examDate, weeks, readiness, weakCategories, strongCategories, inspiration }) {
   return [
     {
       role: 'system',
@@ -219,7 +219,42 @@ export function studyPlanMessages({ name, goal, examDate, weeks, readiness, weak
 ความพร้อมตอนนี้: ${readiness.score}/100 (ความแม่นยำ ${readiness.components.accuracy}%, ครอบคลุมข้อสอบ ${readiness.components.coverage}%, ความสม่ำเสมอ ${readiness.components.consistency}%)
 รายวิชา: ${readiness.subjects.map((s) => `${s.name} ${s.accuracy ?? '-'}% (ทำ ${s.seen} ข้อ)`).join(', ')}
 หมวดที่อ่อน: ${weakCategories.join(', ') || 'ยังไม่มีข้อมูลพอ'}
-หมวดที่แข็ง: ${strongCategories.join(', ') || '-'}`,
+หมวดที่แข็ง: ${strongCategories.join(', ') || '-'}${inspiration ? `
+
+ผู้เรียนอยากเดินตามเส้นทางของคนที่สอบติดคนนี้ ให้นำเทคนิคที่ใช้ได้มาปรับเข้ากับแผน (อ้างถึงได้ว่าเป็นเทคนิคจากรุ่นพี่):
+${inspiration}` : ''}`,
     },
+  ];
+}
+
+// ---------------- Phase 4: community ----------------
+
+export function moderationMessages({ kind, text }) {
+  return [
+    {
+      role: 'system',
+      content: `คุณคือผู้ตรวจเนื้อหาของชุมชนคนเตรียมสอบราชการ ตรวจ${kind === 'comment' ? 'คอมเมนต์' : 'เรื่องเล่าประสบการณ์สอบติด'}ต่อไปนี้
+ตอบ JSON อย่างเดียว: {"decision":"approve|review|reject","flags":[],"reason":"เหตุผลสั้นๆ ภาษาไทย"}
+flags ที่ใช้ได้: profanity (คำหยาบ), personal_data (เลขบัตรประชาชน เบอร์โทร ที่อยู่ เลขบัญชี ของตัวเองหรือคนอื่น), spam (โฆษณา ขายของ ขายข้อสอบ ลิงก์ชวนเชื่อ), hate (เกลียดชัง ดูหมิ่น), cheating (ชวนทุจริตการสอบ ซื้อขายตำแหน่ง), off_topic, false_claim (อ้างว่าเว็บรับประกันการสอบติด)
+- approve: เหมาะสม เผยแพร่ได้
+- review: ไม่แน่ใจ ให้คนตรวจ
+- reject: ผิดชัดเจน (spam, hate, cheating, คำหยาบรุนแรง)`,
+    },
+    { role: 'user', content: text },
+  ];
+}
+
+export function polishStoryMessages({ text }) {
+  return [
+    {
+      role: 'system',
+      content: `ช่วยเกลาเรื่องเล่าประสบการณ์สอบติดราชการให้อ่านลื่น เป็นธรรมชาติ และสร้างแรงบันดาลใจ
+- รักษาข้อเท็จจริงและน้ำเสียงของเจ้าของเรื่องทุกอย่าง ห้ามแต่งเพิ่ม ห้ามเพิ่มตัวเลขหรือเหตุการณ์ที่ไม่มี
+- แก้คำผิด จัดย่อหน้า ตัดคำซ้ำ
+- ลบข้อมูลส่วนตัว (เบอร์โทร เลขบัตร) ถ้ามี
+- ภาษาไทย ความยาวใกล้เคียงต้นฉบับ
+ตอบเฉพาะข้อความที่เกลาแล้ว ไม่ต้องมีคำอธิบาย`,
+    },
+    { role: 'user', content: text },
   ];
 }

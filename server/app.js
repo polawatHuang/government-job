@@ -15,6 +15,11 @@ import tutorRoutes from './routes/tutor.js';
 import billingRoutes from './routes/billing.js';
 import gameRoutes from './routes/game.js';
 import notificationRoutes from './routes/notifications.js';
+import storyRoutes from './routes/stories.js';
+import lineRoutes, { lineWebhook } from './routes/line.js';
+import compression from 'compression';
+import { readImage } from './services/media.js';
+import { db } from './db.js';
 import { renderJobPage } from './views/job-page.js';
 
 export function createApp() {
@@ -39,8 +44,13 @@ export function createApp() {
   }));
   const smallJson = express.json({ limit: '200kb' });
   // Slip uploads carry an image and use their own larger parser (routes/billing.js).
-  app.use((req, res, next) => (/^\/api\/billing\/payments\/\d+\/slip$/.test(req.path) ? next() : smallJson(req, res, next)));
+  const ownParser = (p) => /^\/api\/billing\/payments\/\d+\/slip$/.test(p) || p === '/api/stories' || p === '/webhooks/line';
+  app.use((req, res, next) => (ownParser(req.path) ? next() : smallJson(req, res, next)));
   app.use(cookieParser());
+  app.use(compression({ filter: (req, res) => !String(res.getHeader('Content-Type') || '').includes('text/event-stream') && compression.filter(req, res) }));
+
+  // LINE Messaging API webhook (verifies the signature on the raw body).
+  app.post('/webhooks/line', express.raw({ type: '*/*', limit: '1mb' }), lineWebhook);
 
   const api = express.Router();
   api.use(loadUser, csrfGuard);
@@ -53,10 +63,24 @@ export function createApp() {
   api.use('/billing', billingRoutes);
   api.use('/game', gameRoutes);
   api.use('/notifications', notificationRoutes);
+  api.use('/stories', storyRoutes);
+  api.use('/line', lineRoutes);
   api.use('/', publicRoutes);
   api.use((_req, res) => res.status(404).json({ ok: false, error: { code: 'not_found', message: 'ไม่พบ API นี้' } }));
   api.use(errorHandler);
   app.use('/api', (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); }, api);
+
+  // Story photos: public once the story is published; otherwise only the author/admin may load them.
+  app.get('/media/stories/:file', loadUser, async (req, res, next) => {
+    try {
+      const img = await db('story_images as i').join('stories as s', 's.id', 'i.story_id').where('i.file', req.params.file).first('s.status', 's.user_id');
+      if (!img || (img.status !== 'published' && img.user_id !== req.user?.id && req.user?.role !== 'admin')) return next();
+      const buf = await readImage('stories', req.params.file);
+      if (!buf) return next();
+      res.set({ 'Content-Type': 'image/jpeg', 'Cache-Control': img.status === 'published' ? 'public, max-age=604800' : 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
+      res.send(buf);
+    } catch (e) { next(e); }
+  });
 
   app.use(express.static(config.publicDir, { extensions: ['html'], maxAge: config.isProd ? '1h' : 0 }));
 

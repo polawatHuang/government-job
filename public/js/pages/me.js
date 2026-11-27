@@ -117,6 +117,7 @@ async function drawNotify() {
   box.innerHTML = `
     <label class="switch"><span>แจ้งเตือนทางอีเมล${prefs.email_available ? '' : ' <span class="small muted">(ยังไม่เปิดใช้ในระบบ)</span>'}</span><input type="checkbox" data-pref="email_enabled" ${prefs.email_enabled ? 'checked' : ''}></label>
     <label class="switch"><span>แจ้งเตือนบนเครื่อง (Web Push)${prefs.push_devices ? ` <span class="small muted">· ${prefs.push_devices} เครื่อง</span>` : ''}</span><input type="checkbox" data-pref="push_enabled" ${prefs.push_enabled ? 'checked' : ''}></label>
+    <label class="switch"><span>แจ้งเตือนทาง LINE</span><input type="checkbox" data-pref="line_enabled" ${prefs.line_enabled ? 'checked' : ''}></label>
     ${prefs.push_available && pushSupported ? `<button class="btn btn--ghost btn--sm" id="enable-push" style="margin:6px 0 10px">📲 เปิดการแจ้งเตือนบนเครื่องนี้</button>` : ''}
     <p class="small muted" style="margin:10px 0 4px">ประเภทการแจ้งเตือน</p>
     ${Object.entries(prefs.labels).map(([k, label]) => `<label class="switch"><span>${esc(label)}</span><input type="checkbox" data-type="${k}" ${prefs.types[k] === false ? '' : 'checked'}></label>`).join('')}`;
@@ -127,7 +128,7 @@ async function drawNotify() {
 // One listener for the settings box; it survives redraws.
 $('#notify-body').addEventListener('change', async () => {
   const box = $('#notify-body');
-  const body = { email_enabled: $('[data-pref="email_enabled"]', box).checked, push_enabled: $('[data-pref="push_enabled"]', box).checked, types: {} };
+  const body = { email_enabled: $('[data-pref="email_enabled"]', box).checked, push_enabled: $('[data-pref="push_enabled"]', box).checked, line_enabled: $('[data-pref="line_enabled"]', box).checked, types: {} };
   box.querySelectorAll('[data-type]').forEach((i) => { body.types[i.dataset.type] = i.checked; });
   try { await api('/notifications/prefs', { method: 'PUT', body }); toast('บันทึกการตั้งค่าแล้ว'); } catch (err) { toast(err.message, 'error'); }
 });
@@ -137,3 +138,43 @@ $('#test-notify').addEventListener('click', async () => {
 });
 if (location.hash) document.querySelector(location.hash)?.scrollIntoView({ behavior: 'smooth' });
 reveal();
+
+// ---------- LINE OA linking ----------
+async function drawLine() {
+  const st = await api('/line/status').catch(() => null);
+  if (!st?.available) return;
+  let box = $('#line-box');
+  if (!box) { $('#notify-body').insertAdjacentHTML('afterend', '<div id="line-box" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border)"></div>'); box = $('#line-box'); }
+  box.innerHTML = st.linked
+    ? `<div class="switch"><span>💚 เชื่อม LINE แล้ว รับแจ้งเตือนทาง LINE</span><button class="btn btn--ghost btn--sm" id="line-unlink">ยกเลิก</button></div>`
+    : `<p><strong>💚 รับแจ้งเตือนทาง LINE</strong></p><ol class="bullets small"><li>${st.add_friend_url ? `<a href="${esc(st.add_friend_url)}" target="_blank" rel="noopener">เพิ่มเพื่อน LINE Official Account</a>` : 'เพิ่มเพื่อน LINE OA ของเรา'}</li><li>กดปุ่มด้านล่างเพื่อรับรหัส แล้วส่งรหัสในแชท LINE</li></ol>
+       <button class="btn btn--ghost btn--sm" id="line-code">รับรหัสเชื่อม LINE</button> <strong id="line-code-val" style="font-size:1.4rem;letter-spacing:.15em"></strong>`;
+  $('#line-unlink')?.addEventListener('click', async () => { await api('/line/link', { method: 'DELETE' }); drawLine(); });
+  $('#line-code')?.addEventListener('click', async () => {
+    const r = await api('/line/link-code', { method: 'POST' });
+    $('#line-code-val').textContent = r.code;
+    toast('ส่งรหัสนี้ในแชท LINE ภายใน 15 นาที');
+  });
+}
+drawLine();
+
+// ---------- Install as an app ----------
+const banner = $('#install-banner');
+const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+function showInstall() { if (!isStandalone) banner.classList.remove('hidden'); }
+if (window.__pwa?.event) showInstall();
+document.addEventListener('pwa:installable', showInstall);
+if (isIos && !isStandalone) {
+  showInstall();
+  $('#install-hint').textContent = 'บน iPhone: แตะปุ่มแชร์ ⤴ แล้วเลือก "เพิ่มไปยังหน้าจอโฮม" เพื่อรับแจ้งเตือน';
+  $('#install-btn').classList.add('hidden');
+}
+$('#install-btn').addEventListener('click', async () => {
+  const ev = window.__pwa?.event;
+  if (!ev) return;
+  ev.prompt();
+  const { outcome } = await ev.userChoice;
+  window.__pwa.event = null;
+  if (outcome === 'accepted') { banner.classList.add('hidden'); toast('🎉 ติดตั้งแล้ว เปิดได้จากหน้าจอโฮม'); }
+});

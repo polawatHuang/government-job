@@ -51,6 +51,9 @@ SMTP_PASS=...
 MAIL_FROM=สอบติด.ไทย <noreply@โดเมนของคุณ>
 VAPID_PUBLIC_KEY=...   # npm run vapid
 VAPID_PRIVATE_KEY=...
+LINE_CHANNEL_SECRET=...
+LINE_CHANNEL_ACCESS_TOKEN=...
+LINE_OA_ID=@...
 SCRAPER_USER_AGENT=GovJobBot/0.1 (+https://โดเมนของคุณ/bot)
 ```
 ห้าม commit `.env`
@@ -88,6 +91,12 @@ cPanel → **Cron Jobs** (เปลี่ยน `USER` เป็นชื่อ�
 ## หมายเหตุ Slip2Go และ streaming
 - ตั้ง IP whitelist ใน Slip2Go เป็น IP ขาออกของ hosting (ถามผู้ให้บริการ) ถ้าไม่ตรงจะได้ error 401007
 - ครูติว AI ส่งคำตอบแบบ stream (Server-Sent Events) ถ้า proxy ของ hosting buffer ไว้ คำตอบจะแสดงทีเดียวตอนจบ (ยังใช้งานได้ แค่ไม่ไหลทีละคำ)
+
+## รูปภาพและพื้นที่เก็บไฟล์
+รูปเรื่องเล่าเก็บที่ `STORAGE_DIR` (ค่าเริ่มต้น `./storage`, อยู่นอก public_html) ควรรวมโฟลเดอร์นี้ในการสำรองข้อมูลด้วย:
+```
+45 3 * * *   tar czf /home/USER/backups/govjob-storage-$(date +\%F).tgz -C /home/USER/government-job storage
+```
 
 ## 7. ตรวจหลัง deploy
 - เปิดหน้าแรก, `/jobs.html`, `/dashboard.html`

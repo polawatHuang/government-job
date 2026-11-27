@@ -133,7 +133,7 @@ export async function attemptView(a) {
   };
 }
 
-async function updateStats(userId, questionId, correct) {
+export async function updateStats(userId, questionId, correct) {
   const row = await db('user_question_stats').where({ user_id: userId, question_id: questionId }).first();
   const box = correct ? Math.min((row?.box ?? -1) + 1, LEITNER_DAYS.length - 1) : 0;
   const next = toSqlTime(new Date(Date.now() + LEITNER_DAYS[box] * 86400000));
