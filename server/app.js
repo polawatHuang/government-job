@@ -13,6 +13,8 @@ import adminRoutes from './routes/admin.js';
 import examRoutes from './routes/exams.js';
 import tutorRoutes from './routes/tutor.js';
 import billingRoutes from './routes/billing.js';
+import gameRoutes from './routes/game.js';
+import notificationRoutes from './routes/notifications.js';
 import { renderJobPage } from './views/job-page.js';
 
 export function createApp() {
@@ -49,6 +51,8 @@ export function createApp() {
   api.use('/exam', examRoutes);
   api.use('/tutor', tutorRoutes);
   api.use('/billing', billingRoutes);
+  api.use('/game', gameRoutes);
+  api.use('/notifications', notificationRoutes);
   api.use('/', publicRoutes);
   api.use((_req, res) => res.status(404).json({ ok: false, error: { code: 'not_found', message: 'ไม่พบ API นี้' } }));
   api.use(errorHandler);

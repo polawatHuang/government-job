@@ -8,6 +8,7 @@ import { tutorSystemPrompt } from '../ai/prompts.js';
 import { serializeQuestion } from '../services/questions.js';
 import { weakAreas } from '../services/exams.js';
 import { consumeQuota, refundQuota } from '../services/plans.js';
+import { recordEvent } from '../services/gamification.js';
 
 const r = Router();
 r.use(requireUser);
@@ -79,7 +80,8 @@ r.post('/conversations/:id/messages', ah(async (req, res) => {
     await db('tutor_messages').insert({ conversation_id: c.id, role: 'assistant', content: full || '…', created_at: now() });
     const title = c.title === 'คุยกับครูติว' && history.length <= 1 ? content.replace(/\s+/g, ' ').slice(0, 60) : c.title;
     await db('tutor_conversations').where({ id: c.id }).update({ updated_at: now(), title });
-    send({ done: true });
+    const game = await recordEvent(req.user.id, 'tutor');
+    send({ done: true, game });
   } catch (e) {
     await refundQuota(req.user.id, 'tutor_message');
     send({ error: e.message || 'เกิดข้อผิดพลาด' });

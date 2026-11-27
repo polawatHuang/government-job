@@ -19,7 +19,7 @@
   <div class="search-head">
     <div class="search-row">
       <form class="searchbar" id="q-form" role="search">
-        <span aria-hidden="true">🔎</span>
+        <button type="button" class="ai-toggle" id="ai-toggle" aria-pressed="false" title="ค้นหาด้วยภาษาพูด ให้ AI แปลงเป็นตัวกรอง"><span class="ai-badge">✦ AI</span></button>
         <label class="sr-only" for="q">ค้นหา</label>
         <input id="q" name="q" autocomplete="off" placeholder="ตำแหน่ง หน่วยงาน จังหวัด">
         <button class="btn btn--primary btn--sm">ค้นหา</button>
@@ -59,6 +59,7 @@
     <div class="sheet-backdrop" id="sheet-backdrop"></div>
 
     <section aria-live="polite">
+      <div class="ai-explain hidden" id="ai-explain"></div>
       <div class="near-banner hidden" id="near-banner"></div>
       <div class="result-bar">
         <strong id="result-count">กำลังค้นหา…</strong>

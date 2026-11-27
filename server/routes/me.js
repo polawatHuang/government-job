@@ -7,6 +7,7 @@ import { EDUCATION_LEVELS, KOR_STATUS, checkEligibility } from '../services/elig
 import { serializePosting } from '../services/postings.js';
 import { SearchQuery } from '../services/search.js';
 import { parseJson, todayBangkok } from '../lib/util.js';
+import { recordEvent } from '../services/gamification.js';
 
 const r = Router();
 r.use(requireUser);
@@ -60,8 +61,10 @@ r.get('/saved', ah(async (req, res) => {
 r.post('/saved/:id', ah(async (req, res) => {
   const id = Number(req.params.id);
   if (!(await db('job_postings').where({ id, status: 'published' }).first('id'))) throw new HttpError(404, 'ไม่พบประกาศ');
+  const already = await db('saved_jobs').where({ user_id: req.user.id, posting_id: id }).first('posting_id');
   await db('saved_jobs').insert({ user_id: req.user.id, posting_id: id, checklist: '{}' }).onConflict(['user_id', 'posting_id']).ignore();
-  ok(res, true, 201);
+  const game = already ? null : await recordEvent(req.user.id, 'save_job', { posting_id: id });
+  ok(res, { saved: true, game }, 201);
 }));
 
 r.delete('/saved/:id', ah(async (req, res) => {
@@ -108,9 +111,13 @@ r.get('/export', ah(async (req, res) => {
     db('subscriptions').where({ user_id: uid }),
     db('payments').where({ user_id: uid }).select('id', 'plan', 'amount', 'status', 'trans_ref', 'paid_at', 'created_at'),
   ]);
+  const [xp, badges, missions, plans, notifications] = await Promise.all([
+    db('xp_ledger').where({ user_id: uid }), db('user_badges').where({ user_id: uid }), db('user_missions').where({ user_id: uid }),
+    db('study_plans').where({ user_id: uid }), db('notifications').where({ user_id: uid }),
+  ]);
   const messages = conversations.length ? await db('tutor_messages').whereIn('conversation_id', conversations.map((c) => c.id)) : [];
   res.setHeader('Content-Disposition', 'attachment; filename="my-data.json"');
-  ok(res, { user, profile, saved_jobs: saved, saved_searches: searches, exam_attempts: attempts, question_stats: stats, tutor_conversations: conversations, tutor_messages: messages, subscriptions, payments });
+  ok(res, { user, profile, saved_jobs: saved, saved_searches: searches, exam_attempts: attempts, question_stats: stats, tutor_conversations: conversations, tutor_messages: messages, subscriptions, payments, xp_ledger: xp, badges, missions, study_plans: plans, notifications });
 }));
 
 /** PDPA: delete account and all personal data. */
@@ -122,7 +129,8 @@ r.delete('/account', ah(async (req, res) => {
     const attemptIds = (await trx('exam_attempts').where({ user_id: uid }).select('id')).map((a) => a.id);
     if (attemptIds.length) await trx('attempt_answers').whereIn('attempt_id', attemptIds).del();
     for (const t of ['saved_jobs', 'saved_searches', 'user_profiles', 'sessions', 'exam_attempts', 'user_question_stats',
-      'tutor_conversations', 'usage_counters', 'subscriptions', 'payments']) await trx(t).where({ user_id: uid }).del();
+      'tutor_conversations', 'usage_counters', 'subscriptions', 'payments', 'xp_ledger', 'user_streaks', 'user_missions',
+      'user_badges', 'study_plans', 'notifications', 'notification_prefs', 'push_subscriptions']) await trx(t).where({ user_id: uid }).del();
     await trx('users').where({ id: uid }).del();
     await trx('audit_log').insert({ action: 'account_deleted', target: `user:${uid}` });
   });

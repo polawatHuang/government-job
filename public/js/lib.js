@@ -185,3 +185,36 @@ export function handleQuota(err) {
   setTimeout(() => { if (confirm(`${err.message}\n\nดูแพ็กเกจ Pro?`)) location.href = '/pricing.html'; }, 300);
   return true;
 }
+
+/** Show XP / mission / badge rewards returned by the API (`game` objects). */
+export function celebrate(game) {
+  if (!game) return;
+  let box = $('.rewards');
+  if (!box) { box = document.createElement('div'); box.className = 'rewards'; box.setAttribute('aria-live', 'polite'); document.body.append(box); }
+  const pop = (html, cls = '') => {
+    const el = document.createElement('div');
+    el.className = `reward ${cls}`;
+    el.innerHTML = html;
+    box.append(el);
+    setTimeout(() => { el.classList.add('is-out'); setTimeout(() => el.remove(), 400); }, 2600);
+  };
+  for (const b of game.badges || []) pop(`<span class="reward__icon">${b.icon}</span><span><strong>ได้รับเหรียญ "${esc(b.name)}"</strong><small>${esc(b.desc)}</small></span>`, 'reward--badge');
+  for (const m of game.completed || []) pop(`<span class="reward__icon">✅</span><span><strong>ภารกิจสำเร็จ!</strong><small>${esc(m.title)} · +${m.xp} XP</small></span>`, 'reward--mission');
+  if (game.xp && !(game.completed || []).length && !(game.badges || []).length) pop(`<span class="xp-chip">+${game.xp} XP</span>`, 'reward--xp');
+  if ((game.completed || []).length || (game.badges || []).length) document.dispatchEvent(new CustomEvent('game:update'));
+}
+
+/** Ask for notification permission and register this browser for Web Push. */
+export async function enablePush() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) throw new Error('เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน (บน iPhone ต้องเพิ่มเว็บไปที่หน้าจอโฮมก่อน)');
+  const { key } = await api('/notifications/vapid-key');
+  if (!key) throw new Error('ระบบแจ้งเตือนยังไม่ได้ตั้งค่า');
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') throw new Error('ไม่ได้รับอนุญาตให้แจ้งเตือน เปิดได้ในการตั้งค่าเบราว์เซอร์');
+  const reg = await navigator.serviceWorker.register('/sw.js');
+  await navigator.serviceWorker.ready;
+  const raw = atob(key.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (key.length % 4)) % 4));
+  const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, (c) => c.charCodeAt(0)) });
+  await api('/notifications/push', { method: 'POST', body: sub.toJSON() });
+  return true;
+}

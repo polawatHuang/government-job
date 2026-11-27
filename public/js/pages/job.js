@@ -1,5 +1,5 @@
 // Interactive parts of a (pre-rendered) job page.
-import { $, $$, api, esc, getMe, handleQuota, toast } from '../lib.js';
+import { $, $$, api, celebrate, esc, getMe, handleQuota, toast } from '../lib.js';
 
 const root = $('[data-job-id]');
 const job = JSON.parse(root.dataset.job);
@@ -36,10 +36,19 @@ saveBtn.addEventListener('click', async () => {
   if (!me) { location.href = loginUrl; return; }
   try {
     if (saved) { await api(`/me/saved/${job.id}`, { method: 'DELETE' }); saved = false; toast('นำออกจากแผนแล้ว'); }
-    else { await api(`/me/saved/${job.id}`, { method: 'POST' }); saved = true; toast('⭐ บันทึกแล้ว! ติดตามไทม์ไลน์ได้ที่หน้า "ของฉัน"'); burst(saveBtn); }
+    else {
+      const r = await api(`/me/saved/${job.id}`, { method: 'POST' });
+      saved = true;
+      toast('⭐ บันทึกแล้ว! เราจะเตือนก่อนปิดรับสมัคร');
+      burst(saveBtn);
+      celebrate(r?.game);
+    }
     paintSave();
   } catch (e) { toast(e.message, 'error'); }
 });
+
+// Reading a notice counts toward the "read postings" mission (once per posting per day).
+if (me) setTimeout(() => api('/game/events', { method: 'POST', body: { type: 'view_job', posting_id: job.id } }).then(celebrate).catch(() => {}), 4000);
 
 // ---------- document checklist (saved per user, or locally for guests) ----------
 const LOCAL_KEY = `checklist:${job.id}`;

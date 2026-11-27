@@ -2,6 +2,7 @@
 // Docs: https://slip2go.com/guide/rest-api/base64  (codes: https://slip2go.com/guide/response)
 import { db, now } from '../db.js';
 import { grantSubscription, purchasablePlans } from './plans.js';
+import { notify } from './notify.js';
 
 const env = (k, d = '') => process.env[k] ?? d;
 export const PAYMENT_TTL_HOURS = 24;
@@ -172,6 +173,7 @@ export async function submitSlip(userId, paymentId, imageBase64) {
     throw e;
   }
   const sub = await grantSubscription({ userId, plan: p.plan, days: plan.days, paymentId: p.id });
+  await notify(userId, { type: 'account', title: '🎉 เปิดใช้งาน Pro แล้ว', body: `${plan.label} ใช้ได้ถึง ${sub.expires_at.slice(0, 10)} ขอบคุณที่สนับสนุน!`, url: '/pricing.html', dedupe: `paid:${p.id}` }).catch(() => {});
   await db('audit_log').insert({ user_id: userId, action: 'payment_paid', target: `payment:${p.id}`, meta: JSON.stringify({ plan: p.plan, amount: Number(p.amount), transRef }) });
   return { ok: true, payment: paymentView(await db('payments').where({ id: p.id }).first()), expires_at: sub.expires_at };
 }

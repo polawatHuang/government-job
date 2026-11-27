@@ -1,5 +1,5 @@
 // Exam player: instant-feedback practice, timed exams, and the result/review screen.
-import { $, $$, api, esc, getMe, handleQuota, md, toast } from '../lib.js';
+import { $, $$, api, celebrate, esc, getMe, handleQuota, md, toast } from '../lib.js';
 
 const me = await getMe();
 if (!me) { location.replace(`/auth.html?next=${encodeURIComponent(location.pathname + location.search)}`); await new Promise(() => {}); }
@@ -147,6 +147,7 @@ async function choose(i) {
       if (navigator.vibrate) navigator.vibrate(r.is_correct ? 30 : [40, 40, 40]);
       drawQuestion();
       if (r.is_correct) burst($$('.choice')[r.correct]);
+      celebrate(r.game);
     }
   } catch (e) {
     q.chosen = prev;
@@ -172,7 +173,7 @@ function confirmSubmit() {
 async function submit() {
   clearInterval(timerHandle);
   root.innerHTML = '<div class="empty" style="padding:80px 0"><div class="empty__art">🧮</div><p class="ai-badge" style="font-size:1.1rem">กำลังตรวจคำตอบ…</p></div>';
-  try { A = await api(`/exam/attempts/${A.id}/submit`, { method: 'POST' }); renderResult(); }
+  try { A = await api(`/exam/attempts/${A.id}/submit`, { method: 'POST' }); renderResult(); celebrate(A.game); }
   catch (e) { toast(e.message, 'error'); }
 }
 
@@ -212,6 +213,7 @@ function renderResult() {
     <section class="result-hero glass reveal">
       <div class="ring ${pass ? '' : pct >= 40 ? 'ring--warn' : 'ring--muted'}" style="--p:${pct}"><div class="ring__inner"><strong>${pct}%</strong><span>${A.score}/${A.total} ข้อ</span></div></div>
       <h1>${pass ? 'ผ่านเกณฑ์! 🎉' : pct >= 40 ? 'ใกล้แล้ว สู้ต่อ! 💪' : 'เริ่มต้นได้ดี ฝึกต่อนะ 🌱'}</h1>
+      ${A.game?.xp ? `<p><span class="xp-chip">+${A.game.xp} XP</span>${A.game.streak ? ` <span class="streak-pill">🔥 ${A.game.streak}</span>` : ''}</p>` : ''}
       <p class="muted">${esc(A.title)} · เกณฑ์ผ่าน ${A.pass_percent}%${totalTime ? ` · เฉลี่ย ${Math.round(totalTime / 1000 / Math.max(1, A.total))} วินาที/ข้อ` : ''}</p>
       <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
         <a class="btn btn--primary" href="/exam.html">ทำชุดต่อไป</a>

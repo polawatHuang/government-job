@@ -8,11 +8,11 @@ const num = (k, d) => (process.env[k] ? Number(process.env[k]) : d);
 export const TIERS = {
   free: {
     name: 'Free',
-    limits: { ask_posting: 5, ai_eligibility: 3, explain: 5, tutor_message: 10, mock_exam: 1, category_quiz: 5 },
+    limits: { ask_posting: 5, ai_eligibility: 3, explain: 5, tutor_message: 10, mock_exam: 1, category_quiz: 5, smart_search: 10, study_plan: 1 },
   },
   pro: {
     name: 'Pro',
-    limits: { ask_posting: 50, ai_eligibility: 30, explain: 100, tutor_message: 150, mock_exam: null, category_quiz: null },
+    limits: { ask_posting: 50, ai_eligibility: 30, explain: 100, tutor_message: 150, mock_exam: null, category_quiz: null, smart_search: 100, study_plan: 5 },
   },
 };
 
@@ -23,6 +23,8 @@ export const FEATURE_LABELS = {
   tutor_message: 'ข้อความถึงครูติว AI',
   mock_exam: 'ข้อสอบเสมือนจริง',
   category_quiz: 'แบบทดสอบจับเวลารายหมวด',
+  smart_search: 'ค้นหางานด้วย AI',
+  study_plan: 'AI จัดแผนอ่านหนังสือ',
 };
 
 /** Purchasable plans (all grant the "pro" tier for N days). */

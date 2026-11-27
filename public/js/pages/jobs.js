@@ -1,4 +1,4 @@
-import { $, $$, api, esc, getMe, getMeta, jobCard, loadCss, loadScript, reveal, skeletons, toast } from '../lib.js';
+import { $, $$, api, esc, getMe, getMeta, handleQuota, jobCard, loadCss, loadScript, reveal, skeletons, toast } from '../lib.js';
 
 const LEAFLET = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet';
 const FILTER_KEYS = ['q', 'province', 'region', 'job_type', 'education', 'kor', 'salary_min', 'sort', 'status'];
@@ -135,7 +135,46 @@ $('#open-filters').onclick = openSheet;
 backdrop.onclick = closeSheet;
 
 // ---- events ----
-$('#q-form').addEventListener('submit', (e) => { e.preventDefault(); search(); });
+// ---- AI smart search: a sentence becomes filters, the database does the searching ----
+const aiBtn = $('#ai-toggle');
+let aiOn = false;
+const paintAi = () => {
+  aiBtn.setAttribute('aria-pressed', String(aiOn));
+  qInput.placeholder = aiOn ? 'เช่น "งานคอมพิวเตอร์ เชียงใหม่ ไม่ต้องมีภาค ก. ยังเปิดรับ"' : 'ตำแหน่ง หน่วยงาน จังหวัด';
+};
+aiBtn.addEventListener('click', () => { aiOn = !aiOn; paintAi(); qInput.focus(); });
+const LABELS = { province: 'จังหวัด', region: 'ภาค', job_type: 'ประเภท', education: 'วุฒิ', kor: 'ภาค ก.', status: 'สถานะ', salary_min: 'เงินเดือน', q: 'คำค้น', sort: 'เรียง' };
+async function smartSearch(text) {
+  const me = await getMe();
+  if (!me) { location.href = `/auth.html?next=${encodeURIComponent('/jobs.html')}`; return; }
+  const box = $('#ai-explain');
+  box.classList.remove('hidden');
+  box.innerHTML = '<span class="ai-badge">✦ AI กำลังเข้าใจสิ่งที่คุณหา…</span>';
+  try {
+    const { filters, near_me: nearMe, explain } = await api('/jobs/smart-search', { method: 'POST', body: { query: text } });
+    form.reset();
+    for (const [k, v] of Object.entries(filters)) if (form.elements[k]) form.elements[k].value = v;
+    status = filters.status || 'active';
+    qInput.value = filters.q || '';
+    const chips = Object.entries(filters).filter(([k]) => k !== 'q').map(([k, v]) => {
+      const el = form.elements[k];
+      const label = el?.selectedOptions?.[0]?.text || v;
+      return `<span class="chip chip--ai">${LABELS[k] || k}: ${esc(label)}</span>`;
+    }).join('');
+    box.innerHTML = `<span class="ai-badge">✦</span> <span>${esc(explain || 'กำลังค้นหาตามที่คุณบอก')}</span> ${chips}${nearMe ? '<span class="chip chip--ai">📍 ใกล้ฉัน</span>' : ''}`;
+    if (nearMe) enableNear(); else search();
+  } catch (e) {
+    box.classList.add('hidden');
+    if (!handleQuota(e)) toast(e.message, 'error');
+  }
+}
+
+$('#q-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = qInput.value.trim();
+  if (aiOn && text) smartSearch(text);
+  else { $('#ai-explain').classList.add('hidden'); search(); }
+});
 form.addEventListener('submit', (e) => { e.preventDefault(); closeSheet(); search(); });
 form.addEventListener('change', () => { if (matchMedia('(min-width: 1000px)').matches) search(); });
 $('#reset-filters').onclick = () => { form.reset(); status = 'active'; closeSheet(); search(); };

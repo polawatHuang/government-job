@@ -4,11 +4,13 @@ import rateLimit from 'express-rate-limit';
 import { db } from '../db.js';
 import { ah, ok, HttpError } from '../middleware/http.js';
 import { requireUser } from '../middleware/auth.js';
-import { searchJobs } from '../services/search.js';
+import { SearchQuery, searchJobs } from '../services/search.js';
 import { serializePosting } from '../services/postings.js';
 import { EDUCATION_LEVELS, KOR_STATUS, checkEligibility } from '../services/eligibility.js';
 import { aiEnabled, cached, chat, chatJson } from '../ai/minimax.js';
-import { PROMPT_VERSION, askPostingMessages, eligibilityMessages } from '../ai/prompts.js';
+import { PROMPT_VERSION, askPostingMessages, eligibilityMessages, smartSearchMessages } from '../ai/prompts.js';
+import { JOB_TYPES } from '../services/postings.js';
+import { todayBangkok } from '../lib/util.js';
 import { sha256 } from '../lib/util.js';
 import { withQuota } from '../services/plans.js';
 
@@ -29,6 +31,41 @@ export async function getPublishedPosting(id) {
 }
 
 r.get('/', ah(async (req, res) => ok(res, await searchJobs(req.query))));
+
+/** Natural-language search: MiniMax turns the sentence into filters; the DB does the searching. */
+const SmartFilters = SearchQuery.pick({ q: true, province: true, region: true, job_type: true, education: true, kor: true, status: true, salary_min: true, sort: true })
+  .partial().extend({ job_type: z.enum(Object.keys(JOB_TYPES)).optional(), education: z.enum(Object.keys(EDUCATION_LEVELS)).optional(), near_me: z.boolean().optional() });
+r.post('/smart-search', requireUser, aiLimiter, ah(async (req, res) => {
+  const { query } = z.object({ query: z.string().trim().min(2).max(200) }).parse(req.body);
+  const norm = query.toLowerCase().replace(/\s+/g, ' ');
+  const key = [PROMPT_VERSION, norm, todayBangkok().slice(0, 7)];
+  const hit = await db('ai_cache').where({ cache_key: sha256(`smart_search:${JSON.stringify(key)}`) }).first();
+  const run = async () => {
+    const provinces = (await db('provinces').select('code', 'name_th')).map((p) => `${p.code}=${p.name_th}`).join(', ');
+    return cached('smart_search', key, () => chatJson({
+      purpose: 'smart_search',
+      messages: smartSearchMessages({
+        query, provinces, today: todayBangkok(),
+        jobTypes: Object.entries(JOB_TYPES).map(([k, v]) => `${k}=${v}`).join(', '),
+        education: Object.entries(EDUCATION_LEVELS).map(([k, v]) => `${k}=${v.label}`).join(', '),
+      }),
+      // Drop anything the model invents that isn't a valid filter.
+      schema: z.object({ filters: z.record(z.string(), z.any()).default({}), explain: z.string().default('') }).transform((v) => {
+        const clean = {};
+        for (const [k, val] of Object.entries(v.filters)) {
+          if (val === null || val === '' || val === undefined) continue;
+          const one = SmartFilters.safeParse({ [k]: k === 'salary_min' ? Number(val) : val });
+          if (one.success && one.data[k] !== undefined) clean[k] = one.data[k];
+        }
+        return { filters: clean, explain: v.explain };
+      }),
+      maxTokens: 1200,
+    }));
+  };
+  const parsed = hit ? JSON.parse(hit.value) : await withQuota(req.user.id, 'smart_search', run);
+  const { near_me: nearMe, ...filters } = parsed.filters;
+  ok(res, { filters, near_me: Boolean(nearMe), explain: parsed.explain });
+}));
 
 r.get('/:id', ah(async (req, res) => {
   const p = await getPublishedPosting(req.params.id);

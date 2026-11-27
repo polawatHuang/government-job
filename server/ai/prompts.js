@@ -174,3 +174,52 @@ ${weakAreas.length ? `จุดอ่อนจากผลสอบล่าส�
 - เรื่องกฎหมาย ห้ามแต่งเลขมาตราหรือรายละเอียดที่ไม่แน่ใจ ให้บอกว่าควรตรวจสอบจากตัวบทกฎหมาย
 ${question ? `\nกำลังคุยเรื่องข้อสอบนี้:\nโจทย์: ${question.stem}\n${question.choices.map((c, i) => `${'กขคง'[i]}) ${c}`).join('\n')}\nคำตอบที่ถูก: ${'กขคง'[question.answer_index]}\nเฉลย: ${question.explanation || '-'}` : ''}`;
 }
+
+// ---------------- Phase 3: smart search & study plan ----------------
+
+export function smartSearchMessages({ query, provinces, jobTypes, education, today }) {
+  return [
+    {
+      role: 'system',
+      content: `แปลงคำค้นหางานราชการภาษาธรรมชาติเป็นตัวกรอง JSON สำหรับค้นหาในฐานข้อมูล วันนี้คือ ${today}
+ตัวกรองที่ใช้ได้ (ใส่เฉพาะที่ผู้ใช้พูดถึง ไม่ต้องเดา):
+- q: คำสำคัญของตำแหน่งหรือหน่วยงาน (สั้นๆ 1-3 คำ เช่น "นักวิชาการคอมพิวเตอร์", "กรมสรรพากร")
+- province: รหัสจังหวัด จากรายการ: ${provinces}
+- region: central|north|northeast|east|west|south (ถ้าพูดถึงภาค)
+- job_type: ${jobTypes}
+- education: ${education}
+- kor: "yes" ถ้าต้องมีภาค ก., "no" ถ้าไม่ต้องมีภาค ก.
+- status: active (ยังเปิด/ค่าเริ่มต้น) | open | closing (ใกล้ปิด) | upcoming (กำลังจะเปิด) | closed
+- salary_min: ตัวเลขเงินเดือนขั้นต่ำ
+- sort: deadline | newest | salary
+- near_me: true ถ้าพูดว่า "ใกล้ฉัน/ใกล้บ้าน"
+ตอบ JSON อย่างเดียว: {"filters":{...},"explain":"สรุปสั้นๆ ภาษาไทยว่ากำลังค้นหาอะไร"}`,
+    },
+    { role: 'user', content: query },
+  ];
+}
+
+export function studyPlanMessages({ name, goal, examDate, weeks, readiness, weakCategories, strongCategories }) {
+  return [
+    {
+      role: 'system',
+      content: `คุณคือโค้ชเตรียมสอบภาค ก. ของ ก.พ. ที่วางแผนเก่ง จัดแผนอ่านหนังสือรายสัปดาห์ที่ทำได้จริง วันละประมาณ 30-60 นาที
+- เน้นจุดอ่อนก่อน แต่ทบทวนจุดแข็งเป็นระยะ
+- สัปดาห์สุดท้ายเน้นทำข้อสอบเสมือนจริงและทบทวน
+- ทุกงานต้องทำได้ในเว็บนี้: ฝึกทีละข้อรายหมวด, แบบทดสอบจับเวลารายหมวด, ข้อสอบเสมือนจริง, ทบทวนข้อผิด, ถามครูติว AI
+- ภาษาไทยกระชับ ให้กำลังใจ
+ตอบ JSON อย่างเดียว:
+{"summary":"ภาพรวมแผน 2-3 ประโยค","weeks":[{"week":1,"theme":"หัวข้อสัปดาห์","goals":["เป้าหมาย"],"daily":["งานประจำวัน 2-4 ข้อ"]}],"tips":["เคล็ดลับ 3 ข้อ"]}`,
+    },
+    {
+      role: 'user',
+      content: `ผู้เรียน: ${name}
+เป้าหมาย: ${goal || 'สอบผ่านภาค ก.'}
+วันสอบ: ${examDate || 'ยังไม่กำหนด'} (วางแผน ${weeks} สัปดาห์)
+ความพร้อมตอนนี้: ${readiness.score}/100 (ความแม่นยำ ${readiness.components.accuracy}%, ครอบคลุมข้อสอบ ${readiness.components.coverage}%, ความสม่ำเสมอ ${readiness.components.consistency}%)
+รายวิชา: ${readiness.subjects.map((s) => `${s.name} ${s.accuracy ?? '-'}% (ทำ ${s.seen} ข้อ)`).join(', ')}
+หมวดที่อ่อน: ${weakCategories.join(', ') || 'ยังไม่มีข้อมูลพอ'}
+หมวดที่แข็ง: ${strongCategories.join(', ') || '-'}`,
+    },
+  ];
+}

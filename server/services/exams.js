@@ -3,6 +3,7 @@ import { randomInt } from 'node:crypto';
 import { db, now } from '../db.js';
 import { parseJson } from '../lib/util.js';
 import { serializeQuestion } from './questions.js';
+import { recordEvent } from './gamification.js';
 
 export const PASS_PERCENT = 60;
 
@@ -164,7 +165,8 @@ export async function answerQuestion(a, { questionId, shownIndex, timeMs = null,
 
   if (instant && shownIndex != null) {
     await updateStats(a.user_id, item.qid, is_correct);
-    return { correct: item.order.indexOf(q.answer_index), is_correct, explanation: q.explanation };
+    const game = await recordEvent(a.user_id, 'answer', { correct: is_correct, category_id: q.category_id, mode: a.mode, ref: `q:${item.qid}` });
+    return { correct: item.order.indexOf(q.answer_index), is_correct, explanation: q.explanation, game };
   }
   return { saved: true };
 }
@@ -198,7 +200,17 @@ export async function submitAttempt(a) {
   }
   const breakdown = { subjects: bySubject, categories: Object.values(byCategory) };
   await db('exam_attempts').where({ id: a.id }).update({ submitted_at: now(), score, total: rows.length, breakdown: JSON.stringify(breakdown) });
-  return attemptView(await loadAttempt(a.id, a.user_id));
+  // Timed answers are editable until submit, so XP for them is granted here, once.
+  const game = { xp: 0, completed: [], badges: [], streak: null };
+  const merge = (g) => { game.xp += g.xp; game.completed.push(...g.completed); game.badges.push(...g.badges); game.streak = g.streak ?? game.streak; };
+  if (a.mode !== 'practice' && a.mode !== 'review') {
+    for (const r of rows) {
+      const ans = answers.get(r.id);
+      if (ans?.chosen_index != null) merge(await recordEvent(a.user_id, 'answer', { correct: ans.chosen_index === r.answer_index, category_id: r.category_id, mode: a.mode, ref: `q:${r.id}` }));
+    }
+  }
+  merge(await recordEvent(a.user_id, 'submit', { mode: a.mode, score, total: rows.length }));
+  return { ...(await attemptView(await loadAttempt(a.id, a.user_id))), game };
 }
 
 /** Per-category accuracy for the hub page and the tutor's context. */

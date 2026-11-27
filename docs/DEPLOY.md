@@ -43,6 +43,14 @@ PROMPTPAY_ID=...
 PAYMENT_RECEIVER_ACCOUNT_TYPE=02001
 PAYMENT_RECEIVER_ACCOUNT=...
 PAYMENT_RECEIVER_NAME_TH=...
+# แจ้งเตือน
+SMTP_HOST=mail.โดเมนของคุณ
+SMTP_PORT=465
+SMTP_USER=noreply@โดเมนของคุณ
+SMTP_PASS=...
+MAIL_FROM=สอบติด.ไทย <noreply@โดเมนของคุณ>
+VAPID_PUBLIC_KEY=...   # npm run vapid
+VAPID_PRIVATE_KEY=...
 SCRAPER_USER_AGENT=GovJobBot/0.1 (+https://โดเมนของคุณ/bot)
 ```
 ห้าม commit `.env`
@@ -61,6 +69,9 @@ cPanel → **Cron Jobs** (เปลี่ยน `USER` เป็นชื่อ�
 ```
 # ดึงประกาศ + AI อ่าน + สร้างหน้า static ทุก 4 ชั่วโมง
 0 */4 * * *  cd /home/USER/government-job && /home/USER/nodevenv/government-job/22/bin/node jobs/scrape.js && /home/USER/nodevenv/government-job/22/bin/node jobs/build-static.js >> /home/USER/logs/govjob.log 2>&1
+
+# แจ้งเตือน (ประกาศใหม่, ใกล้ปิดรับ, ใกล้สอบ, เตือน streak ช่วง 18:00-21:00) ทุกชั่วโมง
+5 * * * *    cd /home/USER/government-job && /home/USER/nodevenv/government-job/22/bin/node jobs/notify.js >> /home/USER/logs/govjob.log 2>&1
 
 # อัปเดต dashboard/สถานะเปิด-ปิดทุกเช้า 00:10 (เวลาไทย — ตรวจ timezone ของ server)
 10 0 * * *   cd /home/USER/government-job && /home/USER/nodevenv/government-job/22/bin/node jobs/build-static.js >> /home/USER/logs/govjob.log 2>&1

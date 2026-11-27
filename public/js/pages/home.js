@@ -1,4 +1,5 @@
-import { $, api, countUp, getMe, jobCard, reveal, skeletons } from '../lib.js';
+import { $, api, countUp, esc, getMe, jobCard, reveal, skeletons } from '../lib.js';
+import { levelBar, missionsList, readinessBlock, streakPill } from '../widgets.js';
 
 // Rotating "typing" placeholder in the hero search.
 const examples = ['นักวิชาการคอมพิวเตอร์', 'พนักงานราชการ เชียงใหม่', 'พยาบาลวิชาชีพ', 'ธุรการ วุฒิ ปวส.', 'กรมสรรพากร', 'นักวิเคราะห์นโยบายและแผน'];
@@ -47,8 +48,32 @@ if (stats?.kpi) {
 lists.closing.innerHTML = closing?.items?.length ? closing.items.map((p) => jobCard(p)).join('') : empty('ยังไม่มีประกาศที่ใกล้ปิดรับ');
 lists.newest.innerHTML = newest?.items?.length ? newest.items.map((p) => jobCard(p)).join('') : empty('ยังไม่มีประกาศ');
 
+async function commandCenter() {
+  const [g, r] = await Promise.all([api('/game/summary'), api('/game/readiness')]);
+  const p = me.profile || {};
+  const days = p.goal_exam_date ? Math.round((Date.parse(String(p.goal_exam_date).slice(0, 10)) - Date.now()) / 86400000) : null;
+  const goal = [p.goal_position, p.goal_agency].filter(Boolean).join(' · ');
+  const done = g.missions.filter((m) => m.done).length;
+  const el = $('#command');
+  el.innerHTML = `
+    <div class="command__hero glass reveal">
+      <div class="command__top"><h2>สวัสดี ${esc(me.display_name)} 👋</h2>${streakPill(g.streak)}</div>
+      ${goal ? `<p class="muted" style="margin:0">🎯 ${esc(goal)}${days != null && days >= 0 ? ` · <strong style="color:var(--brand)">อีก ${days} วันสอบ</strong>` : ''}</p>` : '<a class="small" href="/onboarding.html">ตั้งเป้าหมายหน่วยงานในฝัน →</a>'}
+      ${levelBar(g.level)}
+      ${readinessBlock(r)}
+    </div>
+    <div class="card reveal">
+      <div class="section__head" style="margin-bottom:10px"><h2 style="margin:0">ภารกิจวันนี้</h2><span class="small muted">${done}/${g.missions.length} สำเร็จ · วันนี้ +${g.xp_today} XP</span></div>
+      ${missionsList(g.missions)}
+      ${g.streak.at_risk && !g.streak.active_today && g.streak.current ? `<p class="small" style="color:var(--warn);margin:10px 0 0">🔥 ทำข้อสอบสักข้อวันนี้เพื่อรักษา streak ${g.streak.current} วัน</p>` : ''}
+    </div>`;
+  el.classList.remove('hidden');
+}
+
 if (me) {
   $('#cta')?.classList.add('hidden');
+  if (me.onboarded) await commandCenter().catch((e) => console.error(e));
+  document.addEventListener('game:update', () => commandCenter().catch(() => {}));
   if (me.onboarded) {
     const recs = await api('/me/recommendations').catch(() => []);
     if (recs.length) {

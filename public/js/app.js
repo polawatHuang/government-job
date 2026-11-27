@@ -1,5 +1,5 @@
 // Boot: inject header / tab bar / footer, then load the page module.
-import { $, esc, getMe, reveal } from './lib.js';
+import { $, api, esc, getMe, reveal, thDate } from './lib.js';
 
 const ICONS = {
   home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>',
@@ -41,11 +41,48 @@ async function shell() {
   if (me) {
     $('#header-right').innerHTML = `${me.role === 'admin' ? '<a class="btn btn--ghost btn--sm" href="/admin.html">Admin</a>' : ''}
       ${me.tier === 'pro' ? '<span class="pro-badge" title="สมาชิก Pro">PRO</span>' : '<a class="btn btn--ghost btn--sm upgrade-link" href="/pricing.html">⚡ Pro</a>'}
+      <button class="bell" id="bell" aria-label="การแจ้งเตือน" aria-haspopup="true">🔔<span class="bell__count hidden" id="bell-count"></span></button>
       <a class="avatar" href="/me.html" title="${esc(me.display_name)}">${esc([...me.display_name][0] || 'ฉ')}</a>`;
   }
 }
 
+function timeAgo(ts) {
+  const t = Date.parse(`${String(ts).replace(' ', 'T')}${String(ts).includes('Z') ? '' : 'Z'}`);
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return 'เมื่อสักครู่';
+  if (m < 60) return `${m} นาทีที่แล้ว`;
+  if (m < 1440) return `${Math.round(m / 60)} ชั่วโมงที่แล้ว`;
+  return thDate(new Date(t).toISOString().slice(0, 10));
+}
+
+async function bell() {
+  const btn = $('#bell');
+  if (!btn) return;
+  let data = await api('/notifications').catch(() => ({ items: [], unread: 0 }));
+  const paint = () => {
+    const c = $('#bell-count');
+    c.textContent = data.unread > 9 ? '9+' : data.unread;
+    c.classList.toggle('hidden', !data.unread);
+  };
+  paint();
+  btn.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    const open = $('#notif-panel');
+    if (open) { open.remove(); return; }
+    const panel = document.createElement('div');
+    panel.className = 'notif-panel';
+    panel.id = 'notif-panel';
+    panel.innerHTML = `<header><strong>การแจ้งเตือน</strong><a class="small" href="/me.html#notify">ตั้งค่า</a></header>
+      ${data.items.length ? data.items.map((n) => `<a class="notif ${n.read_at ? '' : 'is-unread'}" href="${esc(n.url || '#')}"><strong>${esc(n.title)}</strong>${n.body ? `<small>${esc(n.body)}</small>` : ''}<small>${timeAgo(n.created_at)}</small></a>`).join('')
+        : '<p class="muted small" style="padding:10px">ยังไม่มีการแจ้งเตือน บันทึกประกาศหรือการค้นหาไว้ แล้วเราจะเตือนให้</p>'}`;
+    document.body.append(panel);
+    if (data.unread) { await api('/notifications/read', { method: 'POST', body: {} }).catch(() => {}); data = { ...data, unread: 0 }; paint(); }
+  });
+  document.addEventListener('click', (e) => { if (!e.target.closest('#notif-panel')) $('#notif-panel')?.remove(); });
+}
+
 await shell();
+bell();
 // Reveal static content right away; page modules may wait on the network (APIs, CDN charts).
 reveal();
 const page = document.body.dataset.page;

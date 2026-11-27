@@ -1,5 +1,5 @@
 // AI tutor chat: conversations + streamed replies (SSE over fetch).
-import { $, api, esc, getMe, handleQuota, md, toast } from '../lib.js';
+import { $, api, celebrate, esc, getMe, handleQuota, md, toast } from '../lib.js';
 
 const me = await getMe();
 if (!me) { location.replace(`/auth.html?next=${encodeURIComponent(location.pathname + location.search)}`); await new Promise(() => {}); }
@@ -97,6 +97,7 @@ async function send(text) {
         try { ev = JSON.parse(line); } catch { continue; }
         if (ev.delta) { full += ev.delta; reply.innerHTML = md(full); log.scrollTop = log.scrollHeight; }
         if (ev.error) throw new Error(ev.error);
+        if (ev.done) celebrate(ev.game);
       }
     }
     reply.classList.remove('cursor');

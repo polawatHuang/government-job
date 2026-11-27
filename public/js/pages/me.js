@@ -1,4 +1,5 @@
-import { $, api, daysUntil, esc, getMe, getMeta, jobCard, reveal, skeletons, thDate, toast } from '../lib.js';
+import { $, api, daysUntil, enablePush, esc, getMe, getMeta, handleQuota, jobCard, reveal, skeletons, thDate, toast } from '../lib.js';
+import { badgesGrid, studyPlanBlock } from '../widgets.js';
 
 const me = await getMe();
 if (!me || !me.onboarded) {
@@ -80,4 +81,59 @@ $('#delete').onclick = async () => {
   if (!confirm('ลบบัญชีและข้อมูลทั้งหมดถาวร? การกระทำนี้ย้อนกลับไม่ได้')) return;
   try { await api('/me/account', { method: 'DELETE' }); location.href = '/'; } catch (e) { toast(e.message, 'error'); }
 };
+reveal();
+
+// ---------- AI study plan ----------
+const planBody = $('#plan-body');
+const plan = await api('/game/study-plan').catch(() => null);
+if (plan) { planBody.innerHTML = studyPlanBlock(plan); $('#make-plan').textContent = '↻ จัดแผนใหม่'; }
+$('#make-plan').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="ai-badge" style="color:#fff;-webkit-text-fill-color:#fff">✦ AI กำลังวิเคราะห์และจัดแผน…</span>';
+  try {
+    const p2 = await api('/game/study-plan', { method: 'POST' });
+    planBody.innerHTML = studyPlanBlock(p2);
+    btn.textContent = '↻ จัดแผนใหม่';
+  } catch (err) {
+    if (!handleQuota(err)) toast(err.message, 'error');
+    btn.textContent = '✦ ให้ AI จัดแผน';
+  }
+  btn.disabled = false;
+});
+
+// ---------- badges ----------
+const game = await api('/game/summary').catch(() => null);
+if (game) {
+  $('#badges').innerHTML = badgesGrid(game.badges, game.all_badges);
+  $('#badge-count').textContent = `${game.badges.length}/${Object.keys(game.all_badges).length}`;
+}
+
+// ---------- notification settings ----------
+async function drawNotify() {
+  const prefs = await api('/notifications/prefs');
+  const box = $('#notify-body');
+  const pushSupported = 'serviceWorker' in navigator && 'PushManager' in window;
+  box.innerHTML = `
+    <label class="switch"><span>แจ้งเตือนทางอีเมล${prefs.email_available ? '' : ' <span class="small muted">(ยังไม่เปิดใช้ในระบบ)</span>'}</span><input type="checkbox" data-pref="email_enabled" ${prefs.email_enabled ? 'checked' : ''}></label>
+    <label class="switch"><span>แจ้งเตือนบนเครื่อง (Web Push)${prefs.push_devices ? ` <span class="small muted">· ${prefs.push_devices} เครื่อง</span>` : ''}</span><input type="checkbox" data-pref="push_enabled" ${prefs.push_enabled ? 'checked' : ''}></label>
+    ${prefs.push_available && pushSupported ? `<button class="btn btn--ghost btn--sm" id="enable-push" style="margin:6px 0 10px">📲 เปิดการแจ้งเตือนบนเครื่องนี้</button>` : ''}
+    <p class="small muted" style="margin:10px 0 4px">ประเภทการแจ้งเตือน</p>
+    ${Object.entries(prefs.labels).map(([k, label]) => `<label class="switch"><span>${esc(label)}</span><input type="checkbox" data-type="${k}" ${prefs.types[k] === false ? '' : 'checked'}></label>`).join('')}`;
+  $('#enable-push')?.addEventListener('click', async () => {
+    try { await enablePush(); toast('📲 เปิดการแจ้งเตือนบนเครื่องนี้แล้ว'); drawNotify(); } catch (err) { toast(err.message, 'error'); }
+  });
+}
+// One listener for the settings box; it survives redraws.
+$('#notify-body').addEventListener('change', async () => {
+  const box = $('#notify-body');
+  const body = { email_enabled: $('[data-pref="email_enabled"]', box).checked, push_enabled: $('[data-pref="push_enabled"]', box).checked, types: {} };
+  box.querySelectorAll('[data-type]').forEach((i) => { body.types[i.dataset.type] = i.checked; });
+  try { await api('/notifications/prefs', { method: 'PUT', body }); toast('บันทึกการตั้งค่าแล้ว'); } catch (err) { toast(err.message, 'error'); }
+});
+await drawNotify();
+$('#test-notify').addEventListener('click', async () => {
+  try { await api('/notifications/test', { method: 'POST' }); toast('ส่งการแจ้งเตือนทดสอบแล้ว ดูที่กระดิ่ง 🔔'); } catch (err) { toast(err.message, 'error'); }
+});
+if (location.hash) document.querySelector(location.hash)?.scrollIntoView({ behavior: 'smooth' });
 reveal();

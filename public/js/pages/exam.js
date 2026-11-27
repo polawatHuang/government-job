@@ -1,4 +1,5 @@
 import { $, $$, api, countUp, esc, getMe, handleQuota, reveal, thDate, toast } from '../lib.js';
+import { leaderboardBlock, levelBar, missionsList, readinessBlock, streakPill } from '../widgets.js';
 
 const me = await getMe();
 const [{ subjects, categories, mock, pass_percent: passPercent }, overview] = await Promise.all([
@@ -64,4 +65,26 @@ document.addEventListener('click', (e) => {
   start(b.dataset.mode, b.dataset.cat ? Number(b.dataset.cat) : null);
 });
 $$('#modes [data-mode]').forEach((b) => b.setAttribute('type', 'button'));
+
+if (me) {
+  const [g, r] = await Promise.all([api('/game/summary').catch(() => null), api('/game/readiness').catch(() => null)]);
+  if (g && r) {
+    const box = $('#game-box');
+    box.innerHTML = `<div class="command__hero glass reveal"><div class="command__top"><h2>ความพร้อมสอบภาค ก.</h2>${streakPill(g.streak)}</div>${levelBar(g.level)}${readinessBlock(r)}
+        <a class="btn btn--ghost btn--sm" href="/me.html#plan"><span class="ai-badge">✦</span> ให้ AI จัดแผนอ่านหนังสือ</a></div>
+      <div class="card reveal"><h2>ภารกิจวันนี้</h2>${missionsList(g.missions)}</div>`;
+    box.classList.remove('hidden');
+  }
+  const lb = $('#leaderboard');
+  lb.classList.remove('hidden');
+  leaderboardBlock(lb).catch(() => lb.classList.add('hidden'));
+}
+
+// Deep links from missions: #start-practice, #start-review, #start-mock, #start-practice-<categoryId>
+function startFromHash() {
+  const deep = location.hash.match(/^#start-(practice|review|mock)(?:-(\d+))?$/);
+  if (deep && me) { history.replaceState(null, '', location.pathname); start(deep[1], deep[2] ? Number(deep[2]) : null); }
+}
+startFromHash();
+addEventListener('hashchange', startFromHash); // mission links clicked on this same page
 reveal();
