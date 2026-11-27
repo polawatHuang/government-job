@@ -16,6 +16,7 @@ export function extractPostingMessages({ title, text, provinces }) {
 - job_type เลือกจาก: ${JOB_TYPES}
 - education_levels เลือกจาก: ${EDU}
 - province_code ใช้รหัสจังหวัดจากรายการนี้: ${provinces}
+- district: อำเภอ/เขตที่ปฏิบัติงาน เช่น "เมืองเชียงใหม่" หรือ "บางรัก" (ไม่ต้องมีคำว่าอำเภอ) ถ้าไม่ระบุใส่ null
 - summary: สรุปภาษาไทยที่อ่านง่าย 2-3 ประโยค สำหรับคนที่ไม่อยากอ่านประกาศยาว
 - highlights: จุดเด่นสั้นๆ 2-4 ข้อ ข้อละไม่เกิน 6 คำ
 - confidence: 0-1 ความมั่นใจโดยรวมว่าสกัดถูกต้อง (ต่ำกว่า 0.6 ถ้าข้อความอ่านไม่ออกหรือไม่ใช่ประกาศรับสมัครงาน)
@@ -32,7 +33,7 @@ ${text}
 """
 
 ตอบ JSON รูปแบบนี้:
-{"is_job_posting":true,"title":"","agency":"","ministry":null,"position":"","job_type":"civil_servant","vacancies":null,"salary_min":null,"salary_max":null,"education_levels":[],"majors":[],"kor_required":null,"province_code":null,"location_text":null,"apply_start":null,"apply_end":null,"exam_date":null,"fee":null,"apply_url":null,"qualifications":null,"documents_required":[],"exam_subjects":[],"selection_method":null,"summary":"","highlights":[],"confidence":0.0}`,
+{"is_job_posting":true,"title":"","agency":"","ministry":null,"position":"","job_type":"civil_servant","vacancies":null,"salary_min":null,"salary_max":null,"education_levels":[],"majors":[],"kor_required":null,"province_code":null,"district":null,"location_text":null,"apply_start":null,"apply_end":null,"exam_date":null,"fee":null,"apply_url":null,"qualifications":null,"documents_required":[],"exam_subjects":[],"selection_method":null,"summary":"","highlights":[],"confidence":0.0}`,
     },
   ];
 }

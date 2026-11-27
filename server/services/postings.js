@@ -5,6 +5,7 @@ import { extractPostingMessages } from '../ai/prompts.js';
 import { politeFetch } from './fetcher.js';
 import { htmlToText, isPdf, looksScanned, pdfToText } from './documents.js';
 import { parseJson, sha256, slugify, todayBangkok } from '../lib/util.js';
+import { locatePosting } from './geocode.js';
 
 export const JOB_TYPES = {
   civil_servant: 'ข้าราชการ',
@@ -53,6 +54,7 @@ export const ExtractionSchema = z.object({
   kor_required: z.boolean().nullish().transform((v) => (v == null ? null : v)),
   province_code: z.union([z.string(), z.number()]).nullish().transform((v) => (v == null ? null : String(v).padStart(2, '0').slice(0, 2))),
   location_text: nullableStr,
+  district: z.string().trim().max(120).nullish().transform((v) => (v ? v.replace(/^(อ\.|อำเภอ|เขต)\s*/, '') : null)),
   apply_start: isoDate,
   apply_end: isoDate,
   exam_date: isoDate,
@@ -189,5 +191,6 @@ export async function applyExtraction(id, data) {
   delete update.confidence;
   if (!update.title) delete update.title;
   await db('job_postings').where({ id }).update(update);
+  if (status !== 'rejected') await locatePosting(id).catch((e) => console.error('geocode', id, e.message));
   return { id, status, problems };
 }

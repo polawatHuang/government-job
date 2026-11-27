@@ -57,7 +57,8 @@ function applyFilters(qb, f, today) {
 const LIST_COLUMNS = [
   'j.id', 'j.slug', 'j.title', 'j.agency', 'j.ministry', 'j.position', 'j.job_type', 'j.vacancies', 'j.salary_min', 'j.salary_max',
   'j.education_levels', 'j.majors', 'j.kor_required', 'j.province_code', 'j.location_text', 'j.apply_start', 'j.apply_end', 'j.exam_date',
-  'j.fee', 'j.summary', 'j.highlights', 'j.published_at', 'p.name_th as province_name', 'p.lat', 'p.lng',
+  'j.fee', 'j.summary', 'j.highlights', 'j.published_at', 'j.district', 'j.geo_source', 'p.name_th as province_name',
+  db.raw('COALESCE(j.lat, p.lat) as lat'), db.raw('COALESCE(j.lng, p.lng) as lng'),
 ];
 
 export async function searchJobs(filters) {
