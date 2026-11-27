@@ -113,6 +113,23 @@ addEventListener('offline', offlineBadge);
 await shell().catch(() => {});
 offlineBadge();
 bell();
+import('./fx.js').then((m) => m.initFx()).catch((e) => console.warn('fx', e));
+
+// 3D scenes: the glass blob behind every hero, and a softer full-screen version on focused pages.
+{
+  const hero = document.querySelector('.hero');
+  const focused = ['auth', 'reset', 'onboarding', 'offline', 'notfound'].includes(document.body.dataset.page);
+  const host = hero || (focused ? document.querySelector('#main') : null);
+  if (host && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const el = document.createElement('div');
+    el.className = hero ? 'scene3d hero-3d' : 'scene3d';
+    el.setAttribute('aria-hidden', 'true');
+    host.prepend(el);
+    const start = () => import('./scene3d.js').then((m) => m.mountHero(el, { compact: !hero || document.body.dataset.page !== 'home' })).catch((e) => console.warn('3d', e));
+    // Let the page's own content load first.
+    if ('requestIdleCallback' in window) requestIdleCallback(start, { timeout: 1500 }); else setTimeout(start, 300);
+  }
+}
 // Reveal static content right away; page modules may wait on the network (APIs, CDN charts).
 reveal();
 const page = document.body.dataset.page;

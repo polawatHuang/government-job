@@ -34,6 +34,9 @@ export async function dashboardStats() {
     .select('p.code', 'p.name_th').count({ n: 'j.id' }).sum({ v: 'j.vacancies' }).groupBy('p.code', 'p.name_th').orderBy('n', 'desc').limit(10))
     .map((r) => ({ code: r.code, label: r.name_th, count: Number(r.n), vacancies: Number(r.v || 0) }));
 
+  const byProvince = (await active().whereNotNull('j.province_code').select('j.province_code').count({ n: 'j.id' }).groupBy('j.province_code'))
+    .map((r) => ({ code: r.province_code, count: Number(r.n) }));
+
   const topMinistries = (await active().whereNotNull('j.ministry').select('j.ministry').count({ n: 'j.id' }).groupBy('j.ministry').orderBy('n', 'desc').limit(8))
     .map((r) => ({ label: r.ministry, count: Number(r.n) }));
 
@@ -59,6 +62,7 @@ export async function dashboardStats() {
     by_type: byType,
     by_region: byRegion,
     top_provinces: topProvinces,
+    by_province: byProvince,
     top_ministries: topMinistries,
     monthly: Object.entries(monthly).sort().map(([month, count]) => ({ month, count })),
     upcoming_exams: upcomingExams,

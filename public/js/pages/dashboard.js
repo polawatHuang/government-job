@@ -1,4 +1,4 @@
-import { $, api, countUp, daysUntil, esc, loadScript, thDate } from '../lib.js';
+import { $, api, countUp, daysUntil, esc, getMeta, loadScript, thDate } from '../lib.js';
 
 const CHART_JS = 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js';
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
@@ -49,6 +49,18 @@ $('#closing').innerHTML = d.closing_soon.length
 $('#exams').innerHTML = d.upcoming_exams.length
   ? d.upcoming_exams.map((j) => `<li><a href="${jobUrl(j)}"><span>${esc(j.title)}<small>${esc(j.agency || '')}</small></span><span class="tag" style="color:var(--brand)">${thDate(j.exam_date, { short: true })}</span></a></li>`).join('')
   : '<li class="muted">ยังไม่มีวันสอบที่ประกาศ</li>';
+
+// ---- 3D province map ----
+(async () => {
+  const card = $('#map3d-card');
+  try {
+    const meta = await getMeta();
+    const counts = new Map((d.by_province || []).map((p) => [p.code, p.count]));
+    const provinces = meta.provinces.map((p) => ({ code: p.code, name: p.name_th, lat: Number(p.lat), lng: Number(p.lng), count: counts.get(p.code) || 0 }));
+    const { mountMap3d } = await import('../scene3d.js');
+    if (!(await mountMap3d($('#map3d'), provinces))) card.classList.add('hidden');
+  } catch (e) { console.warn('map3d', e); card.classList.add('hidden'); }
+})();
 
 // ---- charts ----
 await loadScript(CHART_JS);
