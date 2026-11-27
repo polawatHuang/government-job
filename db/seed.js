@@ -1,6 +1,9 @@
 import { db } from '../server/db.js';
 import { PROVINCES } from './seeds/provinces.js';
 import { DEMO_POSTINGS } from './seeds/demo-postings.js';
+import { CATEGORIES } from './seeds/exam-categories.js';
+import { DEMO_QUESTIONS } from './seeds/demo-questions.js';
+import { questionHash } from '../server/services/questions.js';
 import { sha256, slugify, todayBangkok } from '../server/lib/util.js';
 
 const demo = process.argv.includes('--demo');
@@ -9,6 +12,12 @@ for (const [code, name_th, name_en, region, lat, lng] of PROVINCES) {
   await db('provinces').insert({ code, name_th, name_en, region, lat, lng }).onConflict('code').merge();
 }
 console.log(`provinces: ${PROVINCES.length}`);
+
+let sort = 0;
+for (const [slug, subject, name_th, icon, description] of CATEGORIES) {
+  await db('exam_categories').insert({ slug, subject, name_th, icon, description, sort: sort++ }).onConflict('slug').merge();
+}
+console.log(`exam categories: ${CATEGORIES.length}`);
 
 if (!(await db('sources').where({ type: 'manual' }).first())) {
   await db('sources').insert({ name: 'เพิ่มโดยผู้ดูแลระบบ', type: 'manual', enabled: true });
@@ -44,6 +53,16 @@ if (demo) {
     n++;
   }
   console.log(`demo postings: ${n}`);
+
+  const cats = Object.fromEntries((await db('exam_categories').select('id', 'slug')).map((c) => [c.slug, c.id]));
+  for (const [slug, difficulty, stem, choices, answer_index, explanation] of DEMO_QUESTIONS) {
+    await db('questions').insert({
+      category_id: cats[slug], difficulty, stem, choices: JSON.stringify(choices), answer_index, explanation,
+      source_type: 'manual', source_note: 'ตัวอย่างสำหรับพัฒนาระบบ', status: 'approved', ai_verified: null,
+      content_hash: questionHash(stem, choices), approved_at: db.fn.now(),
+    }).onConflict('content_hash').ignore();
+  }
+  console.log(`demo questions: ${DEMO_QUESTIONS.length}`);
 }
 
 await db.destroy();

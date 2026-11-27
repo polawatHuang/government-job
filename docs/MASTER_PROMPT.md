@@ -164,9 +164,15 @@
 ### M10 — Admin Backoffice
 - จัดการ sources, ตรวจประกาศ `needs_review`, ตรวจและ approve ข้อสอบ AI, moderation โพสต์/คอมเมนต์, ยืนยันสอบติด, ดูการใช้ token และค่าใช้จ่าย MiniMax, ดู log งาน cron ที่ล้มเหลว
 
+### M11 — Tier และการชำระเงิน (เพิ่มระหว่าง Phase 2)
+- Free ใช้งานหลักได้ตลอด (ค้นหางาน, ฝึกข้อสอบ, ทบทวนข้อผิด) และมีโควตารายวันสำหรับฟีเจอร์ AI และข้อสอบจับเวลา
+- Pro (รายเดือน / 3 เดือน) เพิ่มโควตา AI และข้อสอบเสมือนจริงไม่จำกัด ราคาตั้งใน `.env`
+- ชำระด้วย QR พร้อมเพย์ + อัปโหลดสลิป ตรวจสลิปด้วย **Slip2Go API** (checkAmount, checkReceiver, checkDate, checkDuplicate) และกันสลิปซ้ำด้วย transRef ที่ unique ใน DB
+- ไม่ตัดเงินอัตโนมัติ ซื้อซ้ำเพื่อขยายวันหมดอายุ, admin ให้สิทธิ์เองได้พร้อมบันทึก audit
+
 ## 8. Data Model (ตารางหลัก)
 
-`users, user_profiles, user_goals, sources, job_postings, job_documents, job_posting_raw, saved_searches, user_job_plans, provinces, districts, exam_categories, questions, question_sources, exam_sets, exam_attempts, attempt_answers, tutor_conversations, tutor_messages, missions, user_missions, xp_ledger, badges, user_badges, stories, story_images, story_reactions, comments, reports, notifications, notification_prefs, ai_usage_log, cron_runs, audit_log`
+`users, user_profiles, user_goals, sources, job_postings, job_documents, job_posting_raw, saved_searches, user_job_plans, provinces, districts, exam_categories, questions, question_sources, exam_sets, exam_attempts, attempt_answers, tutor_conversations, tutor_messages, missions, user_missions, xp_ledger, badges, user_badges, stories, story_images, story_reactions, comments, reports, notifications, notification_prefs, ai_usage_log, cron_runs, audit_log, payments, subscriptions, usage_counters`
 
 - ใช้ `xp_ledger` แบบบันทึกเพิ่มอย่างเดียว (append-only) แล้วคำนวณยอดรวม
 - `job_postings` เก็บทั้ง field ที่ AI สกัด + `confidence` + `status (draft/needs_review/published/closed)` + `source_url`

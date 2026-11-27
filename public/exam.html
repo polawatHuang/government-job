@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ฝึกทำข้อสอบภาค ก. | สอบติด.ไทย</title>
+<meta name="description" content="ฝึกทำข้อสอบแนวภาค ก. ของ ก.พ. ออนไลน์ เฉลยละเอียดด้วย AI ทบทวนข้อที่ผิด และข้อสอบเสมือนจริงจับเวลา">
+<meta name="theme-color" content="#0b1033">
+<link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/app.css?v=1">
+</head>
+<body data-page="exam">
+<div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+<header id="app-header"></header>
+<main id="main" class="container">
+  <section class="hero" style="text-align:left;padding-bottom:8px">
+    <span class="hero__eyebrow glass reveal"><span class="ai-badge">✦ AI</span> เฉลยละเอียดทุกข้อ + ครูติวส่วนตัว</span>
+    <h1 class="reveal" style="margin-left:0">ฝึกสอบ<span class="grad-text">ภาค ก.</span> ทุกวัน<br>จนกว่าจะติด</h1>
+    <p class="hero__lead reveal" style="margin-left:0">ข้อสอบแนว ก.พ. ครบ 3 วิชา ระบบจำข้อที่คุณเคยผิดแล้วเอากลับมาให้ทบทวนในเวลาที่เหมาะสม</p>
+  </section>
+
+  <section class="stat-strip reveal hidden" id="my-stats">
+    <div class="glass"><strong data-stat="answered">0</strong><span>ข้อที่ทำแล้ว</span></div>
+    <div class="glass"><strong data-stat="accuracy">-</strong><span>ความแม่นยำ</span></div>
+    <div class="glass"><strong data-stat="review">0</strong><span>รอทบทวนวันนี้</span></div>
+  </section>
+
+  <section class="section">
+    <div class="mode-grid" id="modes">
+      <button class="mode-card mode-card--hero reveal" data-mode="practice"><span class="mode-card__icon">⚡</span><strong>ฝึกทีละข้อ</strong><small>เฉลยทันทีหลังตอบ พร้อมคำอธิบาย ไม่จำกัดจำนวน</small></button>
+      <button class="mode-card reveal" data-mode="mock"><span class="mode-card__icon">⏱️</span><strong>ข้อสอบเสมือนจริง</strong><small id="mock-desc">คละ 3 วิชา จับเวลา</small></button>
+      <button class="mode-card reveal" data-mode="review"><span class="mode-card__icon">🔁</span><strong>ทบทวนข้อที่ผิด</strong><small>ระบบเลือกข้อที่ควรทบทวนวันนี้ให้</small><span class="badge hidden" id="review-badge"></span></button>
+      <a class="mode-card reveal" href="/tutor.html"><span class="mode-card__icon">🤖</span><strong>ครูติว AI</strong><small>ถามได้ทุกเรื่องที่ไม่เข้าใจ สอนทีละขั้น</small></a>
+    </div>
+  </section>
+
+  <div id="subjects"></div>
+
+  <section class="section">
+    <div class="section__head reveal"><h2>ประวัติการสอบล่าสุด</h2></div>
+    <div class="table-wrap reveal" id="recent"><p class="muted" style="padding:14px">เข้าสู่ระบบเพื่อเริ่มเก็บสถิติ</p></div>
+  </section>
+  <p class="small muted">ข้อสอบในคลังเป็นข้อสอบแนว ก.พ. ที่สร้างขึ้นใหม่และผ่านการตรวจโดยผู้ดูแล ไม่ใช่ข้อสอบจริงของสำนักงาน ก.พ. สัดส่วนข้อสอบเสมือนจริงอิงวิชาในหลักสูตรภาค ก. โปรดตรวจรูปแบบล่าสุดจากประกาศของ ก.พ.</p>
+</main>
+<footer id="app-footer"></footer>
+<nav id="app-tabbar" aria-label="เมนูหลัก"></nav>
+<script type="module" src="/js/app.js?v=1"></script>
+</body>
+</html>

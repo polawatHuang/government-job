@@ -155,3 +155,33 @@ export function loadCss(href) {
   l.href = href;
   document.head.append(l);
 }
+
+/** Tiny, safe markdown for AI replies: escapes HTML first, then **bold**, *italic*, `code`, lists, paragraphs. */
+export function md(text) {
+  const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/(^|[^*])\*(?!\s)(.+?)\*(?!\*)/g, '$1<em>$2</em>').replace(/`([^`]+)`/g, '<code>$1</code>');
+  const out = [];
+  let list = null;
+  for (const raw of String(text || '').split('\n')) {
+    const line = raw.trimEnd();
+    const ul = line.match(/^\s*[-•*]\s+(.*)/);
+    const ol = line.match(/^\s*\d+[.)]\s+(.*)/);
+    if (ul || ol) {
+      const type = ul ? 'ul' : 'ol';
+      if (list !== type) { if (list) out.push(`</${list}>`); out.push(`<${type}>`); list = type; }
+      out.push(`<li>${inline((ul || ol)[1])}</li>`);
+      continue;
+    }
+    if (list) { out.push(`</${list}>`); list = null; }
+    if (line.trim()) out.push(`<p>${inline(line.replace(/^#+\s*/, ''))}</p>`);
+  }
+  if (list) out.push(`</${list}>`);
+  return out.join('');
+}
+
+/** Show an upgrade prompt when the API says the daily quota is used up. Returns true if handled. */
+export function handleQuota(err) {
+  if (err?.code !== 'quota_exceeded') return false;
+  toast(err.message, 'error');
+  setTimeout(() => { if (confirm(`${err.message}\n\nดูแพ็กเกจ Pro?`)) location.href = '/pricing.html'; }, 300);
+  return true;
+}

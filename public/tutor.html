@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ครูติว AI | สอบติด.ไทย</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b1033">
+<link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/app.css?v=1">
+</head>
+<body data-page="tutor">
+<div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+<header id="app-header"></header>
+<main id="main" class="container">
+  <div class="tutor">
+    <aside class="tutor__side">
+      <button class="btn btn--primary btn--sm" id="new-conv">+ เริ่มบทสนทนาใหม่</button>
+      <div id="conv-list"></div>
+    </aside>
+    <section class="tutor__main glass">
+      <header class="tutor__head">
+        <div class="tutor__avatar">🤖</div>
+        <div style="flex:1;min-width:0"><strong>ครูติว AI</strong><div class="small muted" id="tutor-sub">พร้อมสอนทุกวิชาในภาค ก.</div></div>
+        <span class="small muted" id="quota-left"></span>
+        <button class="btn btn--ghost btn--sm" id="new-conv-m" aria-label="บทสนทนาใหม่">＋</button>
+      </header>
+      <div class="tutor__context hidden" id="tutor-context"></div>
+      <div class="tutor__log" id="log" aria-live="polite"></div>
+      <div class="starter" id="starter">
+        <button class="chip chip--btn">อธิบายวิธีทำอนุกรมแบบง่ายๆ</button>
+        <button class="chip chip--btn">เงื่อนไขสัญลักษณ์ ทำยังไงให้เร็ว</button>
+        <button class="chip chip--btn">วางแผนอ่านหนังสือ 30 วันก่อนสอบภาค ก.</button>
+        <button class="chip chip--btn">สรุป พ.ร.บ.ระเบียบบริหารราชการแผ่นดิน</button>
+      </div>
+      <form class="tutor__form" id="tutor-form">
+        <textarea name="q" rows="1" maxlength="1500" placeholder="พิมพ์คำถาม… (Enter เพื่อส่ง)" required></textarea>
+        <button class="btn btn--primary btn--icon" aria-label="ส่ง">➤</button>
+      </form>
+    </section>
+  </div>
+</main>
+<footer id="app-footer"></footer>
+<nav id="app-tabbar" aria-label="เมนูหลัก"></nav>
+<script type="module" src="/js/app.js?v=1"></script>
+</body>
+</html>

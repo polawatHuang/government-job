@@ -6,6 +6,7 @@ import { db } from '../db.js';
 import { config } from '../config.js';
 import { ah, ok, HttpError } from '../middleware/http.js';
 import { createSession, destroySession } from '../middleware/auth.js';
+import { userTier } from '../services/plans.js';
 
 const r = Router();
 const authLimiter = rateLimit({ windowMs: 15 * 60000, limit: 20, standardHeaders: 'draft-8', legacyHeaders: false,
@@ -46,7 +47,7 @@ r.post('/logout', ah(async (req, res) => { await destroySession(req, res); ok(re
 r.get('/me', ah(async (req, res) => {
   if (!req.user) return ok(res, null);
   const profile = await db('user_profiles').where({ user_id: req.user.id }).first();
-  ok(res, { ...req.user, onboarded: Boolean(profile?.onboarded_at), profile: profile || null });
+  ok(res, { ...req.user, onboarded: Boolean(profile?.onboarded_at), profile: profile || null, tier: await userTier(req.user.id) });
 }));
 
 export default r;

@@ -97,21 +97,32 @@ r.delete('/searches/:id', ah(async (req, res) => {
 /** PDPA: export everything we hold about the user. */
 r.get('/export', ah(async (req, res) => {
   const uid = req.user.id;
-  const [user, profile, saved, searches] = await Promise.all([
+  const [user, profile, saved, searches, attempts, stats, conversations, subscriptions, payments] = await Promise.all([
     db('users').where({ id: uid }).first('id', 'email', 'display_name', 'role', 'created_at'),
     db('user_profiles').where({ user_id: uid }).first(),
     db('saved_jobs').where({ user_id: uid }),
     db('saved_searches').where({ user_id: uid }),
+    db('exam_attempts').where({ user_id: uid }).select('id', 'mode', 'title', 'score', 'total', 'started_at', 'submitted_at'),
+    db('user_question_stats').where({ user_id: uid }),
+    db('tutor_conversations').where({ user_id: uid }),
+    db('subscriptions').where({ user_id: uid }),
+    db('payments').where({ user_id: uid }).select('id', 'plan', 'amount', 'status', 'trans_ref', 'paid_at', 'created_at'),
   ]);
+  const messages = conversations.length ? await db('tutor_messages').whereIn('conversation_id', conversations.map((c) => c.id)) : [];
   res.setHeader('Content-Disposition', 'attachment; filename="my-data.json"');
-  ok(res, { user, profile, saved_jobs: saved, saved_searches: searches });
+  ok(res, { user, profile, saved_jobs: saved, saved_searches: searches, exam_attempts: attempts, question_stats: stats, tutor_conversations: conversations, tutor_messages: messages, subscriptions, payments });
 }));
 
 /** PDPA: delete account and all personal data. */
 r.delete('/account', ah(async (req, res) => {
   const uid = req.user.id;
   await db.transaction(async (trx) => {
-    for (const t of ['saved_jobs', 'saved_searches', 'user_profiles', 'sessions']) await trx(t).where({ user_id: uid }).del();
+    const convIds = (await trx('tutor_conversations').where({ user_id: uid }).select('id')).map((c) => c.id);
+    if (convIds.length) await trx('tutor_messages').whereIn('conversation_id', convIds).del();
+    const attemptIds = (await trx('exam_attempts').where({ user_id: uid }).select('id')).map((a) => a.id);
+    if (attemptIds.length) await trx('attempt_answers').whereIn('attempt_id', attemptIds).del();
+    for (const t of ['saved_jobs', 'saved_searches', 'user_profiles', 'sessions', 'exam_attempts', 'user_question_stats',
+      'tutor_conversations', 'usage_counters', 'subscriptions', 'payments']) await trx(t).where({ user_id: uid }).del();
     await trx('users').where({ id: uid }).del();
     await trx('audit_log').insert({ action: 'account_deleted', target: `user:${uid}` });
   });

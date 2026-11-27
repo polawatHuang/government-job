@@ -10,6 +10,9 @@ import meRoutes from './routes/me.js';
 import jobRoutes, { getPublishedPosting } from './routes/jobs.js';
 import publicRoutes from './routes/public.js';
 import adminRoutes from './routes/admin.js';
+import examRoutes from './routes/exams.js';
+import tutorRoutes from './routes/tutor.js';
+import billingRoutes from './routes/billing.js';
 import { renderJobPage } from './views/job-page.js';
 
 export function createApp() {
@@ -32,7 +35,9 @@ export function createApp() {
     },
     crossOriginEmbedderPolicy: false,
   }));
-  app.use(express.json({ limit: '200kb' }));
+  const smallJson = express.json({ limit: '200kb' });
+  // Slip uploads carry an image and use their own larger parser (routes/billing.js).
+  app.use((req, res, next) => (/^\/api\/billing\/payments\/\d+\/slip$/.test(req.path) ? next() : smallJson(req, res, next)));
   app.use(cookieParser());
 
   const api = express.Router();
@@ -41,6 +46,9 @@ export function createApp() {
   api.use('/me', meRoutes);
   api.use('/jobs', jobRoutes);
   api.use('/admin', adminRoutes);
+  api.use('/exam', examRoutes);
+  api.use('/tutor', tutorRoutes);
+  api.use('/billing', billingRoutes);
   api.use('/', publicRoutes);
   api.use((_req, res) => res.status(404).json({ ok: false, error: { code: 'not_found', message: 'ไม่พบ API นี้' } }));
   api.use(errorHandler);

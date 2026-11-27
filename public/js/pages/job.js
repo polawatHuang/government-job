@@ -1,5 +1,5 @@
 // Interactive parts of a (pre-rendered) job page.
-import { $, $$, api, esc, getMe, toast } from '../lib.js';
+import { $, $$, api, esc, getMe, handleQuota, toast } from '../lib.js';
 
 const root = $('[data-job-id]');
 const job = JSON.parse(root.dataset.job);
@@ -97,7 +97,7 @@ if (me) {
           const x = await api(`/jobs/${job.id}/eligibility`, { query: { ai: 1 } });
           elig.innerHTML = renderVerdict(x.ai?.verdict || x.rules.verdict, x.ai?.reasons || x.rules.reasons, x.ai?.tips || [])
             + '<p class="disclaimer">วิเคราะห์โดย AI จากข้อมูลโปรไฟล์และประกาศ ผลจริงขึ้นกับการตรวจสอบของหน่วยงาน</p>';
-        } catch (err) { toast(err.message, 'error'); btn.disabled = false; btn.textContent = 'ลองอีกครั้ง'; }
+        } catch (err) { if (!handleQuota(err)) toast(err.message, 'error'); btn.disabled = false; btn.textContent = 'ลองอีกครั้ง'; }
       });
     } catch (e) { elig.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
   }
@@ -140,6 +140,7 @@ async function ask(question) {
   } catch (e) {
     typing.className = 'bubble bubble--ai';
     typing.textContent = `ขออภัย ${e.message}`;
+    handleQuota(e);
   } finally {
     askForm.q.disabled = false;
     askForm.q.focus();

@@ -1,0 +1,220 @@
+// Exam engine: build attempts, shuffle choices per user, grade, spaced repetition.
+import { randomInt } from 'node:crypto';
+import { db, now } from '../db.js';
+import { parseJson } from '../lib/util.js';
+import { serializeQuestion } from './questions.js';
+
+export const PASS_PERCENT = 60;
+
+/**
+ * Short mock exam blueprint (share of questions per subject).
+ * Proportions follow the ภาค ก. subjects; check the latest OCSC announcement for the official format.
+ */
+export const MOCK_BLUEPRINT = { total: 50, minutes: 60, shares: { analytic: 0.5, english: 0.25, civil: 0.25 } };
+export const LEITNER_DAYS = [1, 3, 7, 16, 35];
+
+export function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/** Map an index the user saw back to the original choice index. */
+export const toOriginalIndex = (order, shownIndex) => order[shownIndex];
+
+const toSqlTime = (d) => d.toISOString().slice(0, 19).replace('T', ' ');
+
+async function pickQuestions({ categoryId, subject, count, excludeIds = [] }) {
+  const q = db('questions as q').join('exam_categories as c', 'c.id', 'q.category_id')
+    .where('q.status', 'approved').select('q.id');
+  if (categoryId) q.where('q.category_id', categoryId);
+  if (subject) q.where('c.subject', subject);
+  if (excludeIds.length) q.whereNotIn('q.id', excludeIds);
+  // Random sample in JS keeps it portable across MySQL/SQLite; the bank stays in the low thousands.
+  const ids = (await q).map((r) => r.id);
+  return shuffle(ids).slice(0, count);
+}
+
+/** Questions the user has seen least recently / never, for practice mode. */
+async function pickPractice({ userId, categoryId, count }) {
+  const seen = await db('user_question_stats').where({ user_id: userId }).select('question_id', 'last_seen_at');
+  const seenMap = new Map(seen.map((s) => [s.question_id, s.last_seen_at]));
+  const all = await pickQuestions({ categoryId, count: 10_000 });
+  const fresh = all.filter((id) => !seenMap.has(id));
+  const old = all.filter((id) => seenMap.has(id)).sort((a, b) => String(seenMap.get(a)).localeCompare(String(seenMap.get(b))));
+  return [...fresh, ...old].slice(0, count);
+}
+
+export async function dueReviewIds(userId, limit = 20) {
+  return (await db('user_question_stats as s').join('questions as q', 'q.id', 's.question_id')
+    .where('s.user_id', userId).where('q.status', 'approved').where('s.next_review_at', '<=', now())
+    .orderBy('s.next_review_at').limit(limit).select('s.question_id')).map((r) => r.question_id);
+}
+
+export async function createAttempt({ userId, mode, categoryId = null, count = 10 }) {
+  let ids = [];
+  let title = 'ฝึกทำข้อสอบ';
+  let timeLimit = null;
+  let category = null;
+  if (categoryId) {
+    category = await db('exam_categories').where({ id: categoryId }).first();
+    if (!category) throw Object.assign(new Error('ไม่พบหมวดข้อสอบ'), { status: 404 });
+  }
+
+  if (mode === 'practice') {
+    ids = await pickPractice({ userId, categoryId, count });
+    title = category ? `ฝึก: ${category.name_th}` : 'ฝึกทีละข้อ (คละหมวด)';
+  } else if (mode === 'category') {
+    ids = await pickQuestions({ categoryId, count });
+    title = `แบบทดสอบ: ${category?.name_th || 'คละหมวด'}`;
+    timeLimit = ids.length * 72; // ~1.2 min per question
+  } else if (mode === 'mock') {
+    const { total, minutes, shares } = MOCK_BLUEPRINT;
+    for (const [subject, share] of Object.entries(shares)) {
+      ids.push(...(await pickQuestions({ subject, count: Math.round(total * share), excludeIds: ids })));
+    }
+    title = 'ข้อสอบเสมือนจริง (ฉบับย่อ)';
+    timeLimit = Math.round((minutes * 60 * ids.length) / total); // scale time if the bank is still small
+  } else if (mode === 'review') {
+    ids = await dueReviewIds(userId, count);
+    title = 'ทบทวนข้อที่เคยผิด';
+  }
+  if (!ids.length) throw Object.assign(new Error(mode === 'review' ? 'ยังไม่มีข้อที่ต้องทบทวนวันนี้ เก่งมาก!' : 'ยังไม่มีข้อสอบในหมวดนี้'), { status: 404, code: 'no_questions' });
+
+  const items = ids.map((qid) => ({ qid, order: shuffle([0, 1, 2, 3]) }));
+  const started = new Date();
+  const [id] = await db('exam_attempts').insert({
+    user_id: userId, mode, category_id: categoryId, title, items: JSON.stringify(items),
+    time_limit_sec: timeLimit, started_at: toSqlTime(started),
+    deadline_at: timeLimit ? toSqlTime(new Date(started.getTime() + timeLimit * 1000)) : null,
+  });
+  return { id: typeof id === 'object' ? id.id : id };
+}
+
+export async function loadAttempt(id, userId) {
+  const a = await db('exam_attempts').where({ id: Number(id), user_id: userId }).first();
+  if (!a) throw Object.assign(new Error('ไม่พบชุดข้อสอบ'), { status: 404 });
+  a.items = parseJson(a.items, []);
+  return a;
+}
+
+const isExpired = (a, graceSec = 30) => a.deadline_at && Date.now() > Date.parse(`${a.deadline_at.replace(' ', 'T')}Z`) + graceSec * 1000;
+
+/** Attempt as the client sees it: shuffled choices, no keys unless revealed. */
+export async function attemptView(a) {
+  const qids = a.items.map((i) => i.qid);
+  const rows = await db('questions as q').join('exam_categories as c', 'c.id', 'q.category_id').whereIn('q.id', qids)
+    .select('q.*', 'c.name_th as category_name', 'c.subject');
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const answers = new Map((await db('attempt_answers').where({ attempt_id: a.id })).map((r) => [r.question_id, r]));
+  const done = Boolean(a.submitted_at);
+  const questions = a.items.filter((i) => byId.has(i.qid)).map(({ qid, order }) => {
+    const row = byId.get(qid);
+    const q = serializeQuestion(row);
+    const ans = answers.get(qid);
+    const shownChoices = order.map((o) => q.choices[o]);
+    const reveal = done || (a.mode === 'practice' && ans?.chosen_index != null) || (a.mode === 'review' && ans?.chosen_index != null);
+    return {
+      id: qid, category_name: row.category_name, subject: row.subject, difficulty: row.difficulty, stem: q.stem, choices: shownChoices,
+      chosen: ans?.chosen_index != null ? order.indexOf(ans.chosen_index) : null,
+      flagged: Boolean(ans?.flagged),
+      ...(reveal ? { correct: order.indexOf(row.answer_index), is_correct: Boolean(ans?.is_correct), explanation: row.explanation } : {}),
+    };
+  });
+  return {
+    id: a.id, mode: a.mode, title: a.title, time_limit_sec: a.time_limit_sec, started_at: a.started_at,
+    deadline_at: a.deadline_at ? `${String(a.deadline_at).replace(' ', 'T')}Z` : null,
+    server_now: new Date().toISOString(), submitted_at: a.submitted_at, score: a.score, total: a.total,
+    breakdown: parseJson(a.breakdown, null), pass_percent: PASS_PERCENT, questions,
+  };
+}
+
+async function updateStats(userId, questionId, correct) {
+  const row = await db('user_question_stats').where({ user_id: userId, question_id: questionId }).first();
+  const box = correct ? Math.min((row?.box ?? -1) + 1, LEITNER_DAYS.length - 1) : 0;
+  const next = toSqlTime(new Date(Date.now() + LEITNER_DAYS[box] * 86400000));
+  const data = {
+    user_id: userId, question_id: questionId, box, last_seen_at: now(), next_review_at: next,
+    correct_count: (row?.correct_count || 0) + (correct ? 1 : 0), wrong_count: (row?.wrong_count || 0) + (correct ? 0 : 1),
+  };
+  await db('user_question_stats').insert(data).onConflict(['user_id', 'question_id']).merge();
+}
+
+/** Save one answer. Practice/review: graded immediately and locked. Timed: editable until submit. */
+export async function answerQuestion(a, { questionId, shownIndex, timeMs = null, flagged }) {
+  if (a.submitted_at) throw Object.assign(new Error('ส่งคำตอบไปแล้ว'), { status: 409 });
+  if (isExpired(a)) throw Object.assign(new Error('หมดเวลาแล้ว'), { status: 409, code: 'expired' });
+  const item = a.items.find((i) => i.qid === Number(questionId));
+  if (!item) throw Object.assign(new Error('ไม่มีข้อนี้ในชุดข้อสอบ'), { status: 400 });
+  const instant = a.mode === 'practice' || a.mode === 'review';
+  const existing = await db('attempt_answers').where({ attempt_id: a.id, question_id: item.qid }).first();
+  if (instant && existing?.chosen_index != null && shownIndex != null) throw Object.assign(new Error('ตอบข้อนี้ไปแล้ว'), { status: 409 });
+
+  const q = await db('questions').where({ id: item.qid }).first();
+  const chosen = shownIndex == null ? existing?.chosen_index ?? null : toOriginalIndex(item.order, shownIndex);
+  const is_correct = chosen == null ? null : chosen === q.answer_index;
+  await db('attempt_answers').insert({
+    attempt_id: a.id, question_id: item.qid, chosen_index: chosen, is_correct,
+    time_ms: timeMs == null ? existing?.time_ms ?? null : Math.min(Math.max(0, timeMs), 3_600_000),
+    flagged: flagged ?? existing?.flagged ?? false, answered_at: now(),
+  }).onConflict(['attempt_id', 'question_id']).merge();
+
+  if (instant && shownIndex != null) {
+    await updateStats(a.user_id, item.qid, is_correct);
+    return { correct: item.order.indexOf(q.answer_index), is_correct, explanation: q.explanation };
+  }
+  return { saved: true };
+}
+
+/** Grade the attempt, compute per-subject/category breakdown, update spaced repetition. */
+export async function submitAttempt(a) {
+  if (a.submitted_at) return attemptView(a);
+  const qids = a.items.map((i) => i.qid);
+  const rows = await db('questions as q').join('exam_categories as c', 'c.id', 'q.category_id').whereIn('q.id', qids)
+    .select('q.id', 'q.answer_index', 'c.subject', 'c.name_th', 'c.id as category_id');
+  const answers = new Map((await db('attempt_answers').where({ attempt_id: a.id })).map((r) => [r.question_id, r]));
+  const bySubject = {};
+  const byCategory = {};
+  let score = 0;
+  for (const r of rows) {
+    const ans = answers.get(r.id);
+    const ok = ans?.chosen_index != null && ans.chosen_index === r.answer_index;
+    if (ok) score++;
+    for (const [bucket, key, label] of [[bySubject, r.subject, r.subject], [byCategory, r.category_id, r.name_th]]) {
+      bucket[key] ||= { label, correct: 0, total: 0, time_ms: 0 };
+      bucket[key].total++;
+      if (ok) bucket[key].correct++;
+      bucket[key].time_ms += ans?.time_ms || 0;
+    }
+    // Practice/review answers already updated stats when answered.
+    if (a.mode !== 'practice' && a.mode !== 'review' && ans?.chosen_index != null) await updateStats(a.user_id, r.id, ok);
+    if (a.mode !== 'practice' && a.mode !== 'review' && ans?.chosen_index == null) {
+      await db('attempt_answers').insert({ attempt_id: a.id, question_id: r.id, chosen_index: null, is_correct: false })
+        .onConflict(['attempt_id', 'question_id']).merge();
+    }
+  }
+  const breakdown = { subjects: bySubject, categories: Object.values(byCategory) };
+  await db('exam_attempts').where({ id: a.id }).update({ submitted_at: now(), score, total: rows.length, breakdown: JSON.stringify(breakdown) });
+  return attemptView(await loadAttempt(a.id, a.user_id));
+}
+
+/** Per-category accuracy for the hub page and the tutor's context. */
+export async function userCategoryStats(userId) {
+  const rows = await db('user_question_stats as s').join('questions as q', 'q.id', 's.question_id')
+    .join('exam_categories as c', 'c.id', 'q.category_id').where('s.user_id', userId)
+    .select('c.id', 'c.name_th', 'c.subject').sum({ correct: 's.correct_count' }).sum({ wrong: 's.wrong_count' })
+    .count({ seen: 's.question_id' }).groupBy('c.id', 'c.name_th', 'c.subject');
+  return rows.map((r) => {
+    const correct = Number(r.correct || 0);
+    const wrong = Number(r.wrong || 0);
+    return { category_id: r.id, name_th: r.name_th, subject: r.subject, seen: Number(r.seen), accuracy: correct + wrong ? Math.round((correct / (correct + wrong)) * 100) : null };
+  });
+}
+
+export async function weakAreas(userId, limit = 3) {
+  return (await userCategoryStats(userId)).filter((s) => s.accuracy != null && s.seen >= 3 && s.accuracy < 70)
+    .sort((a, b) => a.accuracy - b.accuracy).slice(0, limit).map((s) => `${s.name_th} (${s.accuracy}%)`);
+}

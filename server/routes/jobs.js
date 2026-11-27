@@ -10,12 +10,14 @@ import { EDUCATION_LEVELS, KOR_STATUS, checkEligibility } from '../services/elig
 import { aiEnabled, cached, chat, chatJson } from '../ai/minimax.js';
 import { PROMPT_VERSION, askPostingMessages, eligibilityMessages } from '../ai/prompts.js';
 import { sha256 } from '../lib/util.js';
+import { withQuota } from '../services/plans.js';
 
 const r = Router();
+// Burst protection; the daily allowance per tier is enforced by withQuota().
 const aiLimiter = rateLimit({
-  windowMs: 24 * 3600000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false,
+  windowMs: 60000, limit: 10, standardHeaders: 'draft-8', legacyHeaders: false,
   keyGenerator: (req) => `u${req.user?.id}`,
-  message: { ok: false, error: { code: 'rate_limited', message: 'วันนี้ถาม AI ครบโควตาแล้ว (30 ครั้ง/วัน) พรุ่งนี้มาใหม่นะ' } },
+  message: { ok: false, error: { code: 'rate_limited', message: 'ถามเร็วเกินไป รอสักครู่นะ' } },
 });
 
 export async function getPublishedPosting(id) {
@@ -42,7 +44,9 @@ r.get('/:id/eligibility', requireUser, ah(async (req, res) => {
   let ai = null;
   if (req.query.ai === '1' && profile?.education_level && aiEnabled()) {
     const key = [PROMPT_VERSION, p.id, p.updated_at, profile.education_level, profile.major, profile.kor_status];
-    ai = await cached('eligibility', key, () => chatJson({
+    const cacheKey = sha256(`eligibility:${JSON.stringify(key)}`);
+    const hit = await db('ai_cache').where({ cache_key: cacheKey }).first();
+    ai = hit ? JSON.parse(hit.value) : await withQuota(req.user.id, 'ai_eligibility', () => cached('eligibility', key, () => chatJson({
       purpose: 'eligibility',
       messages: eligibilityMessages({
         posting: p, profile,
@@ -55,7 +59,7 @@ r.get('/:id/eligibility', requireUser, ah(async (req, res) => {
         tips: z.array(z.string()).default([]),
       }),
       maxTokens: 1200,
-    }));
+    })));
   }
   ok(res, { rules, ai, ai_available: aiEnabled() });
 }));
@@ -68,8 +72,10 @@ r.post('/:id/ask', requireUser, aiLimiter, ah(async (req, res) => {
   const text = raw?.text || [p.summary, p.qualifications, (p.documents_required || []).join('\n'), (p.exam_subjects || []).join('\n'), p.selection_method].filter(Boolean).join('\n\n');
   // Same question on the same notice is answered once and shared.
   const key = [PROMPT_VERSION, p.id, p.updated_at, sha256(question.toLowerCase().replace(/\s+/g, ' '))];
-  const answer = await cached('ask_posting', key, async () =>
+  const hit = await db('ai_cache').where({ cache_key: sha256(`ask_posting:${JSON.stringify(key)}`) }).first();
+  const run = () => cached('ask_posting', key, async () =>
     (await chat({ purpose: 'ask_posting', messages: askPostingMessages({ posting: p, text: text.slice(0, 40_000), question }), maxTokens: 1200 })).content);
+  const answer = hit ? JSON.parse(hit.value) : await withQuota(req.user.id, 'ask_posting', run);
   ok(res, { answer });
 }));
 

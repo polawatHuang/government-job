@@ -147,12 +147,168 @@ async function renderSystem() {
     </section></div>`;
 }
 
+// ---------------- question bank ----------------
+let qStatus = 'needs_review';
+let categories = [];
+const KEYS = ['ก', 'ข', 'ค', 'ง'];
+
+async function renderQuestions() {
+  if (!categories.length) categories = (await api('/exam/categories')).categories;
+  const catOptions = categories.map((c) => `<option value="${c.id}">${esc(c.name_th)} (${c.question_count})</option>`).join('');
+  const data = await api('/admin/questions', { query: { status: qStatus } });
+  const c = data.counts;
+  body.innerHTML = `
+    <div class="dash-grid">
+      <section class="card">
+        <h2><span class="ai-badge">✦</span> สร้างข้อสอบด้วย AI</h2>
+        <p class="small muted">AI แต่งข้อสอบใหม่ แล้วให้ AI อีกรอบแก้โจทย์โดยไม่เห็นเฉลยเพื่อตรวจคำตอบ ทุกข้อต้องผ่านการอนุมัติจากผู้ดูแลก่อนเผยแพร่</p>
+        <form id="gen-form" class="form-grid">
+          <label class="field span-2"><span>หมวด</span><select class="select" name="category_id">${catOptions}</select></label>
+          <label class="field"><span>ความยาก</span><select class="select" name="difficulty"><option value="1">ง่าย</option><option value="2" selected>ปานกลาง</option><option value="3">ยาก</option></select></label>
+          <label class="field"><span>จำนวน</span><select class="select" name="count"><option>3</option><option selected>5</option><option>10</option></select></label>
+          <div class="span-2"><button class="btn btn--primary btn--block" id="gen-btn">✦ สร้างข้อสอบ</button></div>
+        </form>
+      </section>
+      <section class="card">
+        <h2>เพิ่ม/นำเข้าข้อสอบเอง</h2>
+        <p class="small muted">วาง JSON: <code>[{"stem","choices":[4 ข้อ],"answer_index":0-3,"explanation","difficulty":1-3}]</code> ข้อสอบจากแหล่งสาธารณะต้องระบุแหล่งที่มาและสิทธิ์</p>
+        <form id="import-form">
+          <label class="field"><span>หมวด</span><select class="select" name="category_id">${catOptions}</select></label>
+          <div class="form-grid">
+            <label class="field"><span>ที่มา</span><select class="select" name="source_type"><option value="manual">เขียนเอง</option><option value="public">แหล่งสาธารณะ</option></select></label>
+            <label class="field"><span>สิทธิ์การใช้</span><input class="input" name="license" placeholder="เช่น ได้รับอนุญาต/สาธารณสมบัติ"></label>
+          </div>
+          <label class="field"><span>แหล่งที่มา</span><input class="input" name="source_note" placeholder="URL หรือชื่อเอกสาร"></label>
+          <label class="field"><span>JSON</span><textarea class="input" name="json" rows="4" required></textarea></label>
+          <button class="btn btn--ghost btn--block">นำเข้า</button>
+        </form>
+      </section>
+    </div>
+    <div class="admin-tabs">
+      ${[['needs_review', 'รอตรวจ'], ['approved', 'อนุมัติแล้ว'], ['rejected', 'ปฏิเสธ']].map(([k, l]) => `<button class="chip chip--btn" data-qstatus="${k}" aria-pressed="${k === qStatus}">${l} (${c[k] || 0})</button>`).join('')}
+      ${qStatus === 'needs_review' && data.items.some((q) => q.ai_verified) ? '<button class="btn btn--primary btn--sm" id="approve-verified">✓ อนุมัติทุกข้อที่ AI ตรวจผ่าน</button>' : ''}
+    </div>
+    <div style="display:grid;gap:12px">${data.items.map((q) => `
+      <article class="card" data-qid="${q.id}">
+        <div class="qcard__meta"><span class="chip">${esc(q.category_name)}</span><span class="chip">${'★'.repeat(q.difficulty)}</span>
+          <span class="chip">${q.source_type}</span>
+          ${q.ai_verified === true ? '<span class="chip chip--ok">AI ตรวจผ่าน</span>' : q.ai_verified === false ? '<span class="chip chip--danger">AI ตอบไม่ตรง</span>' : ''}</div>
+        <p class="qcard__stem" style="font-size:1rem">${esc(q.stem)}</p>
+        <ol style="margin:0 0 8px;padding-left:0;list-style:none">${q.choices.map((ch, i) => `<li style="${i === q.answer_index ? 'color:var(--ok);font-weight:700' : ''}">${KEYS[i]}) ${esc(ch)} ${i === q.answer_index ? '✓' : ''}</li>`).join('')}</ol>
+        ${q.explanation ? `<p class="small muted" style="white-space:pre-line">💡 ${esc(q.explanation)}</p>` : ''}
+        ${q.verify_note ? `<p class="small" style="color:${q.ai_verified ? 'var(--ok)' : 'var(--warn)'}">🔎 ${esc(q.verify_note)}</p>` : ''}
+        ${q.source_note ? `<p class="small muted">ที่มา: ${esc(q.source_note)}${q.license ? ` · ${esc(q.license)}` : ''}</p>` : ''}
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          ${q.status !== 'approved' ? `<button class="btn btn--primary btn--sm" data-qset="approved">อนุมัติ</button>` : ''}
+          ${q.status !== 'rejected' ? `<button class="btn btn--danger btn--sm" data-qset="rejected">ปฏิเสธ</button>` : ''}
+          <button class="btn btn--ghost btn--sm" data-qedit>แก้ไข</button>
+          <button class="btn btn--ghost btn--sm" data-qverify>🔎 ให้ AI ตรวจอีกครั้ง</button>
+        </div>
+      </article>`).join('') || '<div class="empty card"><p class="muted">ไม่มีรายการ</p></div>'}</div>`;
+
+  $$('[data-qstatus]').forEach((b) => b.addEventListener('click', () => { qStatus = b.dataset.qstatus; renderQuestions(); }));
+  $('#approve-verified')?.addEventListener('click', async () => {
+    const ids = data.items.filter((q) => q.ai_verified).map((q) => q.id);
+    if (!confirm(`อนุมัติ ${ids.length} ข้อที่ AI ตรวจผ่าน? (แนะนำให้อ่านทวนก่อน)`)) return;
+    await api('/admin/questions/bulk', { method: 'POST', body: { ids, status: 'approved' } });
+    toast(`อนุมัติ ${ids.length} ข้อแล้ว`);
+    renderQuestions();
+  });
+  $('#gen-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const btn = $('#gen-btn');
+    btn.disabled = true;
+    btn.textContent = 'AI กำลังแต่งและตรวจข้อสอบ… (อาจใช้ 1-2 นาที)';
+    try {
+      const r = await api('/admin/questions/generate', { method: 'POST', body: { category_id: Number(f.category_id.value), difficulty: Number(f.difficulty.value), count: Number(f.count.value) } });
+      toast(`สร้าง ${r.created} ข้อ (AI ตรวจผ่าน ${r.verified}) ซ้ำ ${r.duplicates} ไม่สมบูรณ์ ${r.invalid}`);
+      qStatus = 'needs_review';
+      renderQuestions();
+    } catch (ex) { toast(ex.message, 'error'); btn.disabled = false; btn.textContent = '✦ สร้างข้อสอบ'; }
+  });
+  $('#import-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    let list;
+    try { list = JSON.parse(f.json.value); if (!Array.isArray(list)) list = [list]; } catch { toast('JSON ไม่ถูกต้อง', 'error'); return; }
+    try {
+      const r = await api('/admin/questions', { method: 'POST', body: { category_id: Number(f.category_id.value), source_type: f.source_type.value, source_note: f.source_note.value || undefined, license: f.license.value || undefined, questions: list } });
+      toast(`นำเข้า ${r.created} ข้อ ซ้ำ ${r.duplicates}${r.invalid.length ? ` ผิดรูปแบบ ${r.invalid.length}` : ''}`);
+      renderQuestions();
+    } catch (ex) { toast(ex.message, 'error'); }
+  });
+}
+
+body.addEventListener('click', async (e) => {
+  const card = e.target.closest('[data-qid]');
+  const btn = e.target.closest('button');
+  if (!card || !btn) return;
+  const qid = card.dataset.qid;
+  try {
+    if (btn.dataset.qset) { await api(`/admin/questions/${qid}`, { method: 'PUT', body: { status: btn.dataset.qset } }); toast('บันทึกแล้ว'); renderQuestions(); }
+    if (btn.hasAttribute('data-qverify')) { btn.disabled = true; btn.textContent = 'กำลังตรวจ…'; const v = await api(`/admin/questions/${qid}/verify`, { method: 'POST' }); toast(v.note); renderQuestions(); }
+    if (btn.hasAttribute('data-qedit')) {
+      const items = (await api('/admin/questions', { query: { status: qStatus } })).items;
+      const q = items.find((x) => String(x.id) === qid);
+      editForm.innerHTML = `<div style="display:flex;justify-content:space-between"><h2 style="margin:0">แก้ไขข้อสอบ #${q.id}</h2><button class="btn btn--ghost btn--sm btn--icon" value="cancel">✕</button></div>
+        <label class="field"><span>โจทย์</span><textarea class="input" rows="4" name="stem">${esc(q.stem)}</textarea></label>
+        ${q.choices.map((ch, i) => `<label class="field"><span>ตัวเลือก ${KEYS[i]}</span><input class="input" name="c${i}" value="${esc(ch)}"></label>`).join('')}
+        <div class="form-grid"><label class="field"><span>คำตอบที่ถูก</span><select class="select" name="answer">${KEYS.map((k, i) => `<option value="${i}" ${i === q.answer_index ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+        <label class="field"><span>ความยาก</span><select class="select" name="difficulty">${[1, 2, 3].map((d) => `<option ${d === q.difficulty ? 'selected' : ''}>${d}</option>`).join('')}</select></label></div>
+        <label class="field"><span>เฉลย</span><textarea class="input" rows="4" name="explanation">${esc(q.explanation || '')}</textarea></label>
+        <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn btn--ghost btn--sm" data-save="needs_review">บันทึก</button><button type="button" class="btn btn--primary btn--sm" data-save="approved">บันทึกและอนุมัติ</button></div>`;
+      modal.showModal();
+      $$('[data-save]', editForm).forEach((s) => s.addEventListener('click', async () => {
+        const f = editForm;
+        try {
+          await api(`/admin/questions/${qid}`, { method: 'PUT', body: { status: s.dataset.save, question: { stem: f.stem.value, choices: [0, 1, 2, 3].map((i) => f[`c${i}`].value), answer_index: Number(f.answer.value), difficulty: Number(f.difficulty.value), explanation: f.explanation.value } } });
+          modal.close(); toast('บันทึกแล้ว'); renderQuestions();
+        } catch (ex) { toast(ex.message, 'error'); }
+      }));
+    }
+  } catch (ex) { toast(ex.message, 'error'); btn.disabled = false; }
+});
+
+// ---------------- payments ----------------
+async function renderPayments() {
+  const d = await api('/admin/payments');
+  body.innerHTML = `<section class="kpis" style="margin-top:0">
+      <div class="kpi glass"><span class="kpi__label">รายได้รวม</span><strong class="kpi__value" style="font-size:1.6rem">฿${d.revenue.toLocaleString('th-TH')}</strong></div>
+      <div class="kpi glass"><span class="kpi__label">ชำระสำเร็จ</span><strong class="kpi__value" style="font-size:1.6rem">${d.paid_count}</strong></div>
+      <div class="kpi glass"><span class="kpi__label">สมาชิก Pro ตอนนี้</span><strong class="kpi__value" style="font-size:1.6rem">${d.active_subscribers}</strong></div>
+    </section>
+    <section class="card" style="margin-bottom:16px"><h2>เปิด Pro ให้ผู้ใช้ด้วยตนเอง</h2>
+      <p class="small muted">ใช้กรณีลูกค้าโอนจริงแต่ระบบตรวจสลิปไม่ผ่าน ตรวจยอดในบัญชีธนาคารก่อนทุกครั้ง ระบบบันทึกประวัติการให้สิทธิ์</p>
+      <form id="grant-form" class="form-grid">
+        <label class="field"><span>อีเมลผู้ใช้</span><input class="input" name="email" type="email" required></label>
+        <label class="field"><span>แพ็กเกจ</span><select class="select" name="plan"><option value="pro_monthly">Pro รายเดือน</option><option value="pro_quarterly">Pro 3 เดือน</option></select></label>
+        <label class="field span-2"><span>หมายเหตุ</span><input class="input" name="note" placeholder="เช่น อ้างอิงรายการโอน"></label>
+        <div class="span-2"><button class="btn btn--primary">ให้สิทธิ์ Pro</button></div>
+      </form></section>
+    <div class="table-wrap"><table><thead><tr><th>ผู้ใช้</th><th>แพ็กเกจ</th><th>ยอด</th><th>สถานะ</th><th>อ้างอิง</th><th>วันที่</th></tr></thead><tbody>
+    ${d.items.map((p) => `<tr><td>${esc(p.display_name)}<br><span class="small muted">${esc(p.email)}</span></td><td>${esc(p.plan_label || p.plan)}</td><td>฿${p.amount}</td>
+      <td><span class="chip chip--${p.status === 'paid' ? 'ok' : p.status === 'pending' ? 'info' : 'muted'}">${p.status}</span>${p.error ? `<br><span class="small" style="color:var(--warn)">${esc(p.error)}</span>` : ''}</td>
+      <td class="small">${esc(p.trans_ref || '')}${p.result_code ? `<br><span class="muted">code ${esc(p.result_code)} · ${p.attempts} ครั้ง</span>` : ''}</td>
+      <td class="small muted">${esc(String(p.paid_at || p.created_at))}</td></tr>`).join('') || '<tr><td class="muted" colspan="6">ยังไม่มีรายการ</td></tr>'}
+    </tbody></table></div>`;
+  $('#grant-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    if (!confirm(`ให้สิทธิ์ ${f.plan.selectedOptions[0].text} แก่ ${f.email.value}?`)) return;
+    try { const r = await api('/admin/subscriptions', { method: 'POST', body: { email: f.email.value, plan: f.plan.value, note: f.note.value || undefined } }); toast(`ให้สิทธิ์แล้ว ถึง ${r.expires_at.slice(0, 10)}`); renderPayments(); }
+    catch (ex) { toast(ex.message, 'error'); }
+  });
+}
+
 async function render() {
   $$('[data-tab]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
   body.innerHTML = '<div class="skel"></div>';
   try {
     if (tab === 'sources') await renderSources();
     else if (tab === 'system') await renderSystem();
+    else if (tab === 'questions') await renderQuestions();
+    else if (tab === 'payments') await renderPayments();
     else { await renderPostings(tab); loadOverview(); }
   } catch (e) { body.innerHTML = `<div class="card">${esc(e.message)}</div>`; }
 }

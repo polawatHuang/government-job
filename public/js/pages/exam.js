@@ -1,0 +1,67 @@
+import { $, $$, api, countUp, esc, getMe, handleQuota, reveal, thDate, toast } from '../lib.js';
+
+const me = await getMe();
+const [{ subjects, categories, mock, pass_percent: passPercent }, overview] = await Promise.all([
+  api('/exam/categories'),
+  me ? api('/exam/overview').catch(() => null) : null,
+]);
+const statsByCat = new Map((overview?.stats || []).map((s) => [s.category_id, s]));
+
+$('#mock-desc').textContent = `คละ 3 วิชา ${mock.total} ข้อ ${mock.minutes} นาที`;
+
+if (overview) {
+  $('#my-stats').classList.remove('hidden');
+  countUp($('[data-stat="answered"]'), overview.answered);
+  $('[data-stat="accuracy"]').textContent = overview.answered ? `${Math.round((overview.correct / overview.answered) * 100)}%` : '-';
+  countUp($('[data-stat="review"]'), overview.review_due);
+  if (overview.review_due) { const b = $('#review-badge'); b.textContent = overview.review_due; b.classList.remove('hidden'); }
+}
+
+// Subjects → categories with accuracy rings.
+$('#subjects').innerHTML = Object.entries(subjects).map(([key, s]) => {
+  const cats = categories.filter((c) => c.subject === key);
+  const total = cats.reduce((n, c) => n + c.question_count, 0);
+  return `<section class="subject">
+    <div class="subject__head reveal"><h2>${s.icon} ${esc(s.name_th)}</h2><span class="small muted">${total} ข้อ</span></div>
+    <div class="cat-grid">${cats.map((c) => {
+      const st = statsByCat.get(c.id);
+      const acc = st?.accuracy;
+      const color = acc == null ? 'var(--border-strong)' : acc >= passPercent ? 'var(--ok)' : acc >= 40 ? 'var(--warn)' : 'var(--danger)';
+      return `<div class="cat reveal">
+        <span class="cat__icon">${c.icon || '📝'}</span>
+        <div><div class="cat__name">${esc(c.name_th)}</div><div class="cat__meta">${c.question_count} ข้อ${st ? ` · ทำแล้ว ${st.seen}` : ''}</div></div>
+        <span class="cat__acc" style="--p:${acc ?? 0};--c:${color}" title="ความแม่นยำ"><span>${acc == null ? '–' : `${acc}%`}</span></span>
+        <div class="cat__actions">
+          <button class="btn btn--ghost btn--sm" data-mode="practice" data-cat="${c.id}" ${c.question_count ? '' : 'disabled'}>ฝึก</button>
+          <button class="btn btn--ghost btn--sm" data-mode="category" data-cat="${c.id}" ${c.question_count >= 5 ? '' : 'disabled'}>⏱ จับเวลา</button>
+        </div>
+      </div>`;
+    }).join('')}</div></section>`;
+}).join('');
+
+if (overview?.recent?.length) {
+  $('#recent').innerHTML = `<table><thead><tr><th>ชุดข้อสอบ</th><th>คะแนน</th><th>วันที่</th></tr></thead><tbody>${overview.recent.map((a) => `<tr>
+    <td><a href="/exam-take.html?id=${a.id}">${esc(a.title)}</a></td>
+    <td>${a.submitted_at ? `<strong>${a.score}/${a.total}</strong>` : '<span class="chip chip--info">ทำต่อ</span>'}</td>
+    <td class="small muted">${thDate(String(a.started_at).slice(0, 10))}</td></tr>`).join('')}</tbody></table>`;
+} else if (me) {
+  $('#recent').innerHTML = '<p class="muted" style="padding:14px">ยังไม่มีประวัติ เริ่มฝึกข้อแรกกันเลย!</p>';
+}
+
+async function start(mode, categoryId) {
+  if (!me) { location.href = `/auth.html?next=${encodeURIComponent('/exam.html')}`; return; }
+  try {
+    const count = mode === 'practice' ? 10 : 10;
+    const { id } = await api('/exam/attempts', { method: 'POST', body: { mode, category_id: categoryId || null, count } });
+    location.href = `/exam-take.html?id=${id}`;
+  } catch (e) {
+    if (!handleQuota(e)) toast(e.message, 'error');
+  }
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-mode]');
+  if (!b || b.disabled) return;
+  start(b.dataset.mode, b.dataset.cat ? Number(b.dataset.cat) : null);
+});
+$$('#modes [data-mode]').forEach((b) => b.setAttribute('type', 'button'));
+reveal();
