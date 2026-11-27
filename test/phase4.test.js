@@ -5,10 +5,10 @@ import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { createHmac } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { useTestDb } from './_testdb.js';
 
-const dir = mkdtempSync(path.join(tmpdir(), 'govjob-p4-'));
-Object.assign(process.env, {
-  NODE_ENV: 'test', DB_CLIENT: 'sqlite', DB_FILE: path.join(dir, 'test.sqlite3'), STORAGE_DIR: path.join(dir, 'storage'),
+const dir = await useTestDb('p4', {
+
   ADMIN_EMAILS: 'admin@example.test', MINIMAX_API_KEY: 'test-key', MINIMAX_BASE_URL: 'https://minimax.test/v1',
   LINE_CHANNEL_SECRET: 'line-secret', LINE_CHANNEL_ACCESS_TOKEN: 'line-token', LINE_OA_ID: '@sobtid',
   SMTP_HOST: '', VAPID_PUBLIC_KEY: '', VAPID_PRIVATE_KEY: '',

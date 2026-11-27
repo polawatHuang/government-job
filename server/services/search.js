@@ -44,11 +44,11 @@ function applyFilters(qb, f, today) {
   if (f.q) {
     const words = f.q.split(/\s+/).filter(Boolean).slice(0, 5);
     if (isMysql && f.q.length >= 2) {
-      qb.whereRaw('MATCH(j.title, j.agency, j.position, j.location_text) AGAINST (? IN BOOLEAN MODE)', [words.map((w) => `+"${w.replace(/["+\-<>()~*@]/g, '')}"`).join(' ')]);
+      qb.whereRaw('MATCH(j.title, j.agency, j.ministry, j.position, j.location_text) AGAINST (? IN BOOLEAN MODE)', [words.map((w) => `+"${w.replace(/["+\-<>()~*@]/g, '')}"`).join(' ')]);
     } else {
       for (const w of words) {
         const like = `%${w.replace(/[%_]/g, '')}%`;
-        qb.where((x) => x.where('j.title', 'like', like).orWhere('j.agency', 'like', like).orWhere('j.position', 'like', like).orWhere('j.location_text', 'like', like).orWhere('p.name_th', 'like', like));
+        qb.where((x) => x.where('j.title', 'like', like).orWhere('j.agency', 'like', like).orWhere('j.ministry', 'like', like).orWhere('j.position', 'like', like).orWhere('j.location_text', 'like', like).orWhere('p.name_th', 'like', like));
       }
     }
   }

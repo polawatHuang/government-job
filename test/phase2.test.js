@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { useTestDb } from './_testdb.js';
 
-const dir = mkdtempSync(path.join(tmpdir(), 'govjob-test-'));
-Object.assign(process.env, {
-  NODE_ENV: 'test', DB_CLIENT: 'sqlite', DB_FILE: path.join(dir, 'test.sqlite3'), ADMIN_EMAILS: 'admin@example.test',
+const dir = await useTestDb('p2', {
+ ADMIN_EMAILS: 'admin@example.test',
   MINIMAX_API_KEY: 'test-key', MINIMAX_BASE_URL: 'https://minimax.test/v1', AI_DAILY_TOKEN_BUDGET: '1000000',
   SLIP2GO_API_URL: 'https://slip2go.test', SLIP2GO_SECRET_KEY: 'sk-test', PROMPTPAY_ID: '0812345678',
   PAYMENT_RECEIVER_ACCOUNT_TYPE: '02001', PAYMENT_RECEIVER_ACCOUNT: '0812345678', PAYMENT_RECEIVER_NAME_TH: 'ทดสอบ ระบบ',

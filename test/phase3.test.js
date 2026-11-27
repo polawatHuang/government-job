@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { useTestDb } from './_testdb.js';
 
-const dir = mkdtempSync(path.join(tmpdir(), 'govjob-p3-'));
-Object.assign(process.env, {
-  NODE_ENV: 'test', DB_CLIENT: 'sqlite', DB_FILE: path.join(dir, 'test.sqlite3'),
+const dir = await useTestDb('p3', {
+
   MINIMAX_API_KEY: 'test-key', MINIMAX_BASE_URL: 'https://minimax.test/v1', AI_DAILY_TOKEN_BUDGET: '1000000',
   SMTP_HOST: '', VAPID_PUBLIC_KEY: '', VAPID_PRIVATE_KEY: '',
 });

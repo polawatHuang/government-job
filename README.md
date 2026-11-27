@@ -98,7 +98,8 @@ npm run dev               # http://localhost:3000
 | `npm run job:build` | สร้างหน้าประกาศ static, sitemap.xml, dashboard.json |
 | `npm run job:notify` | ส่งการแจ้งเตือน (ประกาศใหม่ตรงการค้นหา, ใกล้ปิดรับ, ใกล้สอบ, streak) |
 | `npm run vapid` | สร้างคีย์ Web Push |
-| `npm test` | unit + integration tests (ใช้ SQLite ชั่วคราว, จำลอง MiniMax และ Slip2Go) |
+| `npm test` | unit + integration tests (ใช้ SQLite ชั่วคราว, จำลอง MiniMax, Slip2Go, LINE) |
+| `npm run test:mysql` | รัน integration tests บน MySQL 8 จริงแบบชั่วคราว (ครั้งแรกจะดาวน์โหลด MySQL ~250 MB) |
 
 ## โครงสร้าง
 
