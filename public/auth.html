@@ -26,17 +26,21 @@
       <h1 style="font-size:1.6rem" id="auth-title">ยินดีต้อนรับกลับมา</h1>
       <p class="muted" id="auth-sub">เข้าสู่ระบบเพื่อดูงานที่ตรงกับคุณ</p>
     </div>
-    <div class="tabs" role="tablist">
+    <a class="btn btn--block btn--line hidden" id="line-btn" href="/auth/line"><span class="line-logo">LINE</span> เข้าสู่ระบบด้วย LINE</a>
+    <div class="divider hidden" id="line-divider"><span>หรือใช้อีเมล</span></div>
+    <div class="tabs" role="tablist" id="mode-tabs">
       <button role="tab" aria-selected="true" data-mode="login">เข้าสู่ระบบ</button>
       <button role="tab" aria-selected="false" data-mode="register">สมัครสมาชิก</button>
     </div>
     <form id="auth-form" novalidate>
-      <label class="field hidden" data-register><span>ชื่อที่ใช้แสดง</span><input class="input" name="display_name" maxlength="100" autocomplete="nickname"></label>
-      <label class="field"><span>อีเมล</span><input class="input" name="email" type="email" required autocomplete="email" inputmode="email"></label>
-      <label class="field"><span>รหัสผ่าน</span><input class="input" name="password" type="password" required minlength="8" autocomplete="current-password"></label>
-      <label class="check hidden" data-register><input type="checkbox" name="accept_terms"><span>ฉันยอมรับ<a href="/terms.html" target="_blank">เงื่อนไขการใช้งาน</a>และ<a href="/privacy.html" target="_blank">นโยบายความเป็นส่วนตัว</a> และยินยอมให้ใช้ข้อมูลโปรไฟล์เพื่อแนะนำงานที่เหมาะสม</span></label>
+      <label class="field hidden" data-show="register line"><span>ชื่อที่ใช้แสดง</span><input class="input" name="display_name" maxlength="100" autocomplete="nickname"></label>
+      <label class="field" data-show="login register forgot line-email"><span>อีเมล</span><input class="input" name="email" type="email" autocomplete="email" inputmode="email"></label>
+      <label class="field" data-show="login register"><span>รหัสผ่าน</span><input class="input" name="password" type="password" minlength="8" autocomplete="current-password"></label>
+      <p class="small" data-show="login" style="text-align:right;margin:-6px 0 12px"><a href="#" id="to-forgot">ลืมรหัสผ่าน?</a></p>
+      <label class="check hidden" data-show="register line"><input type="checkbox" name="accept_terms"><span>ฉันยอมรับ<a href="/terms.html" target="_blank">เงื่อนไขการใช้งาน</a>และ<a href="/privacy.html" target="_blank">นโยบายความเป็นส่วนตัว</a> และยินยอมให้ใช้ข้อมูลโปรไฟล์เพื่อแนะนำงานที่เหมาะสม</span></label>
       <p class="form-error" id="auth-error" role="alert"></p>
       <button class="btn btn--primary btn--block btn--glow" id="auth-submit">เข้าสู่ระบบ</button>
+      <p class="small hidden" data-show="forgot line" style="text-align:center;margin-top:12px"><a href="/auth.html">← กลับไปหน้าเข้าสู่ระบบ</a></p>
     </form>
   </div>
 </main>

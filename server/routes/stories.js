@@ -11,6 +11,12 @@ import { withQuota } from '../services/plans.js';
 import { notify } from '../services/notify.js';
 import { generateStudyPlan } from '../services/readiness.js';
 import { chat } from '../ai/minimax.js';
+import { needsVerifiedEmail } from '../services/accounts.js';
+
+async function requireVerified(userId) {
+  const u = await db('users').where({ id: userId }).first('email_verified_at');
+  if (needsVerifiedEmail(u)) throw new HttpError(403, 'กรุณายืนยันอีเมลก่อน (ดูลิงก์ในอีเมลของคุณ หรือกดส่งใหม่ที่หน้า "ของฉัน")', 'email_unverified');
+}
 import { polishStoryMessages } from '../ai/prompts.js';
 
 const r = Router();
@@ -82,6 +88,7 @@ const StoryInput = z.object({
 
 // Images arrive as browser-resized JPEG data URLs, so this route takes a bigger body.
 r.post('/', express.json({ limit: '12mb' }), requireUser, writeLimiter, ah(async (req, res) => {
+  await requireVerified(req.user.id);
   const data = StoryInput.parse(req.body);
   const { images, proof } = z.object({
     images: z.array(z.string()).max(4).default([]),
@@ -141,6 +148,7 @@ r.post('/:id/cheer', requireUser, ah(async (req, res) => {
 
 r.post('/:id/comments', requireUser, writeLimiter, ah(async (req, res) => {
   const { body } = z.object({ body: z.string().trim().min(1).max(1000) }).parse(req.body);
+  await requireVerified(req.user.id);
   const s = await db('stories').where({ id: Number(req.params.id), status: 'published' }).first();
   if (!s) throw new HttpError(404, 'ไม่พบเรื่องเล่า');
   const m = await moderate('comment', body);

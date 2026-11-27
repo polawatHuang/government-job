@@ -178,3 +178,35 @@ $('#install-btn').addEventListener('click', async () => {
   window.__pwa.event = null;
   if (outcome === 'accepted') { banner.classList.add('hidden'); toast('🎉 ติดตั้งแล้ว เปิดได้จากหน้าจอโฮม'); }
 });
+
+// ---------- sign-in methods: password + LINE Login ----------
+async function drawSecurity() {
+  const [fresh, metaNow] = await Promise.all([getMe(true), getMeta()]);
+  const box = $('#security-body');
+  const lineLinked = fresh.providers?.includes('line');
+  box.innerHTML = `
+    <div class="switch"><span>อีเมล: <strong>${esc(fresh.email)}</strong> ${fresh.email_verified ? '<span class="chip chip--ok">ยืนยันแล้ว</span>' : fresh.verification_required ? '<span class="chip chip--warn">ยังไม่ยืนยัน</span>' : ''}</span></div>
+    ${metaNow.line_login ? `<div class="switch"><span>💚 เข้าสู่ระบบด้วย LINE</span>${lineLinked ? '<span class="chip chip--ok">เชื่อมแล้ว</span>' : '<a class="btn btn--line btn--sm" style="margin:0" href="/auth/line?link=1">เชื่อมบัญชี LINE</a>'}</div>` : ''}
+    <form id="pw-form" style="margin-top:12px">
+      <p class="small muted" style="margin-bottom:8px">${fresh.has_password ? 'เปลี่ยนรหัสผ่าน' : 'ตั้งรหัสผ่าน เพื่อเข้าสู่ระบบด้วยอีเมลได้ด้วย'}</p>
+      ${fresh.has_password ? '<label class="field"><span>รหัสผ่านเดิม</span><input class="input" type="password" name="current" autocomplete="current-password" required></label>' : ''}
+      <label class="field"><span>รหัสผ่านใหม่</span><input class="input" type="password" name="password" minlength="8" autocomplete="new-password" required></label>
+      <button class="btn btn--ghost btn--sm">${fresh.has_password ? 'เปลี่ยนรหัสผ่าน' : 'ตั้งรหัสผ่าน'}</button>
+    </form>`;
+  $('#pw-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      await api('/auth/change-password', { method: 'POST', body: { current: f.current?.value, password: f.password.value } });
+      toast('🔐 บันทึกรหัสผ่านแล้ว อุปกรณ์อื่นถูกออกจากระบบ');
+      drawSecurity();
+    } catch (err) { toast(err.message, 'error'); }
+  });
+}
+drawSecurity();
+
+const qs = new URLSearchParams(location.search);
+if (qs.get('verified') === '1') { toast('✅ ยืนยันอีเมลเรียบร้อย'); document.querySelector('#verify-banner')?.classList.add('hidden'); }
+if (qs.get('verified') === '0') toast('ลิงก์ยืนยันไม่ถูกต้องหรือหมดอายุ กดส่งใหม่ได้ที่แถบด้านบน', 'error');
+if (qs.get('line') === 'linked') toast('💚 เชื่อมบัญชี LINE แล้ว');
+if ([...qs.keys()].length) history.replaceState(null, '', location.pathname + location.hash);

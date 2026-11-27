@@ -33,7 +33,7 @@ async function shell() {
   </div>`;
   const tabbar = $('#app-tabbar');
   // Focused flows (sign-in, onboarding) hide the tab bar so the form owns the screen.
-  if (['auth', 'onboarding', 'exam-take', 'story-new'].includes(page)) document.body.classList.add('no-tabbar');
+  if (['auth', 'reset', 'onboarding', 'exam-take', 'story-new'].includes(page)) document.body.classList.add('no-tabbar');
   tabbar.className = 'tabbar';
   tabbar.innerHTML = TABS.map(([href, label, icon, key]) => `<a href="${href}"${cur(key)}>${ICONS[icon]}<span>${label}</span></a>`).join('');
   $('#app-footer').innerHTML = `<div class="footer"><div class="container footer__in">
@@ -47,6 +47,16 @@ async function shell() {
       ${me.tier === 'pro' ? '<span class="pro-badge" title="สมาชิก Pro">PRO</span>' : '<a class="btn btn--ghost btn--sm upgrade-link" href="/pricing.html">⚡ Pro</a>'}
       <button class="bell" id="bell" aria-label="การแจ้งเตือน" aria-haspopup="true">🔔<span class="bell__count hidden" id="bell-count"></span></button>
       <a class="avatar" href="/me.html" title="${esc(me.display_name)}">${esc([...me.display_name][0] || 'ฉ')}</a>`;
+    if (me.verification_required && !me.email_verified && !['auth', 'reset'].includes(page)) {
+      header.insertAdjacentHTML('afterend', `<div class="verify-banner" id="verify-banner">📧 ยืนยันอีเมล <strong>${esc(me.email)}</strong> เพื่อรับการแจ้งเตือนและโพสต์ในชุมชน
+        <button class="btn btn--ghost btn--sm" id="resend-verify">ส่งอีเมลยืนยันอีกครั้ง</button></div>`);
+      $('#resend-verify').addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        try { await api('/auth/verify-email/resend', { method: 'POST' }); btn.textContent = 'ส่งแล้ว ✓ เช็คอีเมล (รวมกล่องสแปม)'; }
+        catch (err) { btn.textContent = err.message; }
+      });
+    }
   }
 }
 

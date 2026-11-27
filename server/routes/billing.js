@@ -7,6 +7,8 @@ import { ah, ok } from '../middleware/http.js';
 import { requireUser } from '../middleware/auth.js';
 import { FEATURE_LABELS, TIERS, activeSubscription, purchasablePlans, usageToday, userTier } from '../services/plans.js';
 import { billingEnabled, createPayment, paymentView, submitSlip } from '../services/billing.js';
+import { needsVerifiedEmail } from '../services/accounts.js';
+import { HttpError } from '../middleware/http.js';
 
 const r = Router();
 
@@ -26,6 +28,8 @@ r.get('/me', ah(async (req, res) => {
 
 r.post('/checkout', ah(async (req, res) => {
   const { plan } = z.object({ plan: z.string().max(30) }).parse(req.body);
+  const u = await db('users').where({ id: req.user.id }).first('email_verified_at');
+  if (needsVerifiedEmail(u)) throw new HttpError(403, 'กรุณายืนยันอีเมลก่อนชำระเงิน เพื่อให้เราส่งใบยืนยันและติดต่อคุณได้', 'email_unverified');
   ok(res, await createPayment(req.user.id, plan), 201);
 }));
 

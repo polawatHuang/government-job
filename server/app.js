@@ -5,7 +5,7 @@ import path from 'node:path';
 import { config } from './config.js';
 import { loadUser } from './middleware/auth.js';
 import { csrfGuard, errorHandler } from './middleware/http.js';
-import authRoutes from './routes/auth.js';
+import authRoutes, { lineCallback, lineStart } from './routes/auth.js';
 import meRoutes from './routes/me.js';
 import jobRoutes, { getPublishedPosting } from './routes/jobs.js';
 import publicRoutes from './routes/public.js';
@@ -69,6 +69,10 @@ export function createApp() {
   api.use((_req, res) => res.status(404).json({ ok: false, error: { code: 'not_found', message: 'ไม่พบ API นี้' } }));
   api.use(errorHandler);
   app.use('/api', (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); }, api);
+
+  // LINE Login: browser redirects (not JSON APIs).
+  app.get('/auth/line', loadUser, lineStart);
+  app.get('/auth/line/callback', loadUser, lineCallback);
 
   // Story photos: public once the story is published; otherwise only the author/admin may load them.
   app.get('/media/stories/:file', loadUser, async (req, res, next) => {

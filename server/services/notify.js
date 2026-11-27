@@ -1,10 +1,10 @@
 // Notifications: always stored in-app; optionally delivered by Web Push and email.
-import nodemailer from 'nodemailer';
 import * as webpush from 'web-push';
 import { db, now } from '../db.js';
 import { config } from '../config.js';
 import { escapeHtml, parseJson, sha256 } from '../lib/util.js';
 import { lineEnabled, pushText } from './line.js';
+import { mailEnabled, sendMail } from './mailer.js';
 
 const env = (k, d = '') => process.env[k] ?? d;
 
@@ -18,16 +18,7 @@ export const NOTIFICATION_TYPES = {
 };
 
 export const pushEnabled = () => Boolean(env('VAPID_PUBLIC_KEY') && env('VAPID_PRIVATE_KEY'));
-export const emailEnabled = () => Boolean(env('SMTP_HOST') && env('MAIL_FROM'));
-
-let transporter;
-function mailer() {
-  transporter ||= nodemailer.createTransport({
-    host: env('SMTP_HOST'), port: Number(env('SMTP_PORT', 465)), secure: Number(env('SMTP_PORT', 465)) === 465,
-    auth: env('SMTP_USER') ? { user: env('SMTP_USER'), pass: env('SMTP_PASS') } : undefined,
-  });
-  return transporter;
-}
+export const emailEnabled = mailEnabled;
 
 let vapidSet = false;
 function ensureVapid() {
@@ -58,18 +49,18 @@ async function sendPush(userId, n) {
 }
 
 async function sendEmail(userId, n) {
-  const user = await db('users').where({ id: userId }).first('email', 'display_name');
-  if (!user) return false;
+  const user = await db('users').where({ id: userId }).first('email', 'display_name', 'email_verified_at');
+  // Only mail addresses the user has proven they own.
+  if (!user?.email_verified_at) return false;
   const link = n.url ? `${config.appUrl}${n.url}` : config.appUrl;
-  await mailer().sendMail({
-    from: env('MAIL_FROM'), to: user.email, subject: n.title,
+  return sendMail({
+    to: user.email, subject: n.title,
     text: `${n.body || ''}\n\n${link}\n\nปิดการแจ้งเตือนทางอีเมลได้ที่ ${config.appUrl}/me.html`,
     html: `<div style="font-family:sans-serif;max-width:520px;margin:auto;padding:24px">
       <h2 style="color:#4338ca">${escapeHtml(n.title)}</h2><p style="font-size:16px;color:#333">${escapeHtml(n.body || '')}</p>
       <p><a href="${escapeHtml(link)}" style="display:inline-block;padding:12px 20px;background:#6d28d9;color:#fff;border-radius:10px;text-decoration:none">เปิดดู</a></p>
       <p style="color:#999;font-size:12px">ปิดการแจ้งเตือนทางอีเมลได้ที่ <a href="${escapeHtml(config.appUrl)}/me.html">หน้าของฉัน</a></p></div>`,
   });
-  return true;
 }
 
 /**
