@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ตั้งเป้าหมาย | สอบติด.ไทย</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b1033">
+<link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/app.css?v=1">
+</head>
+<body data-page="onboarding">
+<div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+<header id="app-header"></header>
+<main id="main" class="auth-wrap">
+  <form class="auth-card glass" id="wizard" style="max-width:560px" novalidate>
+    <div class="steps" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+
+    <section class="step is-active" data-step="1">
+      <p class="muted small">ขั้นที่ 1 จาก 4</p>
+      <h1 style="font-size:1.5rem">คุณจบการศึกษาระดับไหน?</h1>
+      <p class="muted">ใช้เช็คว่าคุณสมัครตำแหน่งไหนได้บ้าง</p>
+      <div class="option-grid" id="edu-options"></div>
+    </section>
+
+    <section class="step" data-step="2">
+      <p class="muted small">ขั้นที่ 2 จาก 4</p>
+      <h1 style="font-size:1.5rem">สาขาและจังหวัดของคุณ</h1>
+      <label class="field"><span>สาขาวิชา</span><input class="input" name="major" maxlength="120" placeholder="เช่น บริหารธุรกิจ, วิทยาการคอมพิวเตอร์" list="majors"></label>
+      <datalist id="majors"><option>บริหารธุรกิจ</option><option>การบัญชี</option><option>นิติศาสตร์</option><option>รัฐศาสตร์</option><option>รัฐประศาสนศาสตร์</option><option>วิทยาการคอมพิวเตอร์</option><option>เทคโนโลยีสารสนเทศ</option><option>วิศวกรรมศาสตร์</option><option>พยาบาลศาสตร์</option><option>ครุศาสตร์</option><option>เกษตรศาสตร์</option><option>เศรษฐศาสตร์</option><option>นิเทศศาสตร์</option></datalist>
+      <label class="field"><span>จังหวัดที่อยากทำงาน / อยู่ปัจจุบัน</span><select class="select" name="province_code"><option value="">เลือกจังหวัด</option></select></label>
+      <p class="small muted">🔒 เราเก็บแค่ระดับจังหวัด ไม่เก็บตำแหน่งที่อยู่ละเอียด</p>
+    </section>
+
+    <section class="step" data-step="3">
+      <p class="muted small">ขั้นที่ 3 จาก 4</p>
+      <h1 style="font-size:1.5rem">สอบผ่านภาค ก. ของ ก.พ. หรือยัง?</h1>
+      <p class="muted">ตำแหน่งข้าราชการส่วนใหญ่ต้องผ่านภาค ก. ก่อนสมัคร</p>
+      <div class="option-grid" id="kor-options"></div>
+    </section>
+
+    <section class="step" data-step="4">
+      <p class="muted small">ขั้นที่ 4 จาก 4</p>
+      <h1 style="font-size:1.5rem">หน่วยงานในฝันของคุณ 🎯</h1>
+      <p class="muted">เราจะคอยหาประกาศและช่วยวางแผนเตรียมสอบให้ (ข้ามได้)</p>
+      <label class="field"><span>หน่วยงานที่อยากทำ</span><input class="input" name="goal_agency" maxlength="191" placeholder="เช่น กรมสรรพากร, สำนักงานศาลยุติธรรม"></label>
+      <label class="field"><span>ตำแหน่งที่อยากได้</span><input class="input" name="goal_position" maxlength="191" placeholder="เช่น นักวิชาการภาษี, นิติกร"></label>
+      <label class="field"><span>วันสอบเป้าหมาย (ถ้ามี)</span><input class="input" name="goal_exam_date" type="date"></label>
+    </section>
+
+    <section class="step" data-step="done" style="text-align:center">
+      <div style="font-size:3.5rem" id="done-art">✨</div>
+      <h1 style="font-size:1.5rem" id="done-title"><span class="ai-badge">AI กำลังหางานที่ตรงกับคุณ…</span></h1>
+      <p class="muted" id="done-sub">รอสักครู่</p>
+      <a class="btn btn--primary btn--glow hidden" id="done-btn" href="/me.html">ไปที่แผนของฉัน →</a>
+    </section>
+
+    <p class="form-error" id="wiz-error" role="alert"></p>
+    <div class="wizard-nav" id="wiz-nav">
+      <button type="button" class="btn btn--ghost" id="back">ย้อนกลับ</button>
+      <button type="button" class="btn btn--primary" id="next">ถัดไป</button>
+    </div>
+  </form>
+</main>
+<footer id="app-footer"></footer>
+<nav id="app-tabbar" aria-label="เมนูหลัก"></nav>
+<script type="module" src="/js/app.js?v=1"></script>
+</body>
+</html>

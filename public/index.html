@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>สอบติด.ไทย | หางานราชการ อ่านประกาศด้วย AI</title>
+<meta name="description" content="รวมประกาศรับสมัครงานราชการ พนักงานราชการ และสอบภาครัฐทั่วประเทศ ให้ AI สรุปประกาศ เช็คคุณสมบัติ และหางานใกล้บ้านคุณ">
+<meta property="og:title" content="สอบติด.ไทย | หางานราชการ อ่านประกาศด้วย AI">
+<meta property="og:description" content="รวมประกาศรับสมัครงานราชการทั่วประเทศ ให้ AI สรุปประกาศ เช็คคุณสมบัติ และหางานใกล้บ้าน">
+<meta property="og:image" content="/img/og.svg">
+<meta name="theme-color" content="#0b1033">
+<link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/app.css?v=1">
+</head>
+<body data-page="home">
+<div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+<header id="app-header"></header>
+<main id="main" class="container">
+
+  <section class="hero">
+    <span class="hero__eyebrow glass reveal"><span class="ai-badge">✦ AI</span> อ่านประกาศ 20 หน้าให้คุณใน 20 วินาที</span>
+    <h1 class="reveal">หางานราชการที่<span class="grad-text">ใช่</span><br>แล้วสอบให้<span class="grad-text">ติด</span></h1>
+    <p class="hero__lead reveal">รวมประกาศรับสมัครงานภาครัฐทั่วประเทศไว้ที่เดียว ให้ AI สรุปประกาศ เช็คว่าคุณสมัครได้ไหม และบอกงานที่เปิดรับใกล้บ้านคุณ</p>
+    <form class="searchbar reveal" action="/jobs.html" role="search">
+      <span aria-hidden="true">🔎</span>
+      <label class="sr-only" for="hero-q">ค้นหางาน</label>
+      <input id="hero-q" name="q" autocomplete="off" placeholder="ค้นหาตำแหน่ง หน่วยงาน หรือจังหวัด">
+      <button class="btn btn--primary">ค้นหา</button>
+    </form>
+    <div class="quick reveal">
+      <a class="chip chip--btn" href="/jobs.html?near=1">📍 ใกล้ฉัน</a>
+      <a class="chip chip--btn" href="/jobs.html?status=closing">⏰ ใกล้ปิดรับ</a>
+      <a class="chip chip--btn" href="/jobs.html?kor=no">✅ ไม่ต้องมีภาค ก.</a>
+      <a class="chip chip--btn" href="/jobs.html?job_type=government_employee">พนักงานราชการ</a>
+      <a class="chip chip--btn" href="/jobs.html?education=high_vocational">วุฒิ ปวส.</a>
+    </div>
+  </section>
+
+  <section class="kpis" aria-label="ภาพรวมวันนี้">
+    <div class="kpi kpi--accent reveal"><span class="kpi__icon">🔥</span><span class="kpi__label">เปิดรับสมัครตอนนี้</span><strong class="kpi__value" data-kpi="open_now">0</strong><span class="kpi__sub">ประกาศ</span></div>
+    <div class="kpi glass reveal"><span class="kpi__icon">👥</span><span class="kpi__label">อัตราว่างรวม</span><strong class="kpi__value" data-kpi="vacancies">0</strong><span class="kpi__sub">อัตรา</span></div>
+    <div class="kpi glass reveal"><span class="kpi__icon">⏰</span><span class="kpi__label">ปิดรับใน 7 วัน</span><strong class="kpi__value" data-kpi="closing_7d">0</strong><span class="kpi__sub">รีบสมัคร!</span></div>
+    <div class="kpi glass reveal"><span class="kpi__icon">✨</span><span class="kpi__label">เปิดใหม่สัปดาห์นี้</span><strong class="kpi__value" data-kpi="new_7d">0</strong><span class="kpi__sub">ประกาศ</span></div>
+  </section>
+
+  <section class="section hidden" id="for-you">
+    <div class="section__head reveal"><h2><span class="ai-badge">✦</span> ตรงกับคุณ</h2><a href="/me.html" class="small">แผนของฉัน →</a></div>
+    <div class="hscroll" data-list="for-you"></div>
+  </section>
+
+  <section class="section">
+    <div class="section__head reveal"><h2>⏰ ใกล้ปิดรับสมัคร</h2><a href="/jobs.html?status=closing" class="small">ดูทั้งหมด →</a></div>
+    <div class="hscroll" data-list="closing"></div>
+  </section>
+
+  <section class="section">
+    <div class="section__head reveal"><h2>✨ เปิดรับล่าสุด</h2><a href="/jobs.html?sort=newest" class="small">ดูทั้งหมด →</a></div>
+    <div class="jobs-list jobs-list--grid" data-list="newest"></div>
+  </section>
+
+  <section class="section">
+    <div class="section__head reveal"><h2>ผู้ช่วยสอบราชการที่ฉลาดที่สุด</h2></div>
+    <div class="features">
+      <div class="feature glass reveal"><div class="feature__icon">📄</div><h3>AI อ่านประกาศแทนคุณ</h3><p>สรุปประกาศหลายสิบหน้าให้เหลือไม่กี่บรรทัด พร้อมเอกสารที่ต้องเตรียมและไทม์ไลน์</p></div>
+      <div class="feature glass reveal"><div class="feature__icon">🎯</div><h3>เช็คคุณสมบัติทันที</h3><p>บอกได้เลยว่าวุฒิและสาขาของคุณสมัครตำแหน่งนี้ได้ไหม ไม่ต้องอ่านเองให้ปวดหัว</p></div>
+      <div class="feature glass reveal"><div class="feature__icon">📍</div><h3>งานใกล้บ้าน</h3><p>เรียงงานที่เปิดรับตามระยะทางจากคุณ ดูบนแผนที่ได้ทันที</p></div>
+      <div class="feature glass reveal"><div class="feature__icon">📝</div><h3>คลังข้อสอบแนว ก.พ. <span class="soon">เร็วๆ นี้</span></h3><p>ฝึกทำข้อสอบจับเวลาเสมือนจริง พร้อมเฉลยละเอียด</p></div>
+      <div class="feature glass reveal"><div class="feature__icon">🤖</div><h3>ติวเตอร์ AI ส่วนตัว <span class="soon">เร็วๆ นี้</span></h3><p>สอนทีละขั้นจนเข้าใจ จำจุดอ่อนของคุณได้</p></div>
+      <div class="feature glass reveal"><div class="feature__icon">🔥</div><h3>ภารกิจรายวัน <span class="soon">เร็วๆ นี้</span></h3><p>สะสม XP รักษา streak อ่านหนังสือทุกวันจนถึงวันสอบ</p></div>
+    </div>
+  </section>
+
+  <section class="cta reveal" id="cta">
+    <h2>ตั้งเป้าหน่วยงานในฝัน แล้วให้เราพาไปถึง</h2>
+    <p>สมัครฟรี กรอกโปรไฟล์ 1 นาที รับงานที่ตรงกับคุณทุกวัน</p>
+    <a class="btn" href="/auth.html?mode=register">เริ่มต้นฟรี →</a>
+  </section>
+</main>
+<footer id="app-footer"></footer>
+<nav id="app-tabbar" aria-label="เมนูหลัก"></nav>
+<script type="module" src="/js/app.js?v=1"></script>
+</body>
+</html>

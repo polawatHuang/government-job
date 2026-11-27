@@ -1,0 +1,137 @@
+// The single MiniMax client for the whole app (OpenAI-compatible endpoint).
+// Docs: https://platform.minimax.io/docs/api-reference/text-openai-api
+import { config } from '../config.js';
+import { db } from '../db.js';
+import { sha256, sleep, todayBangkok } from '../lib/util.js';
+
+export class AiError extends Error {
+  constructor(message, { code = 'ai_error', status = 502 } = {}) {
+    super(message);
+    this.code = code;
+    this.status = status;
+  }
+}
+
+const RETRYABLE_BASE_CODES = new Set([1000, 1001, 1002, 1013, 1027]);
+
+export const aiEnabled = () => Boolean(config.minimax.apiKey);
+
+/** Remove any <think>…</think> block in case reasoning leaks into content. */
+export const stripThink = (s) => String(s ?? '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+
+async function tokensUsedToday() {
+  // created_at is stored in UTC; Bangkok midnight is 17:00 UTC the previous day.
+  const utcSince = new Date(`${todayBangkok()}T00:00:00+07:00`).toISOString().slice(0, 19).replace('T', ' ');
+  const row = await db('ai_usage_log').where('created_at', '>=', utcSince).sum({ t: 'total_tokens' }).first();
+  return Number(row?.t || 0);
+}
+
+async function logUsage(entry) {
+  try { await db('ai_usage_log').insert(entry); } catch (e) { console.error('ai_usage_log insert failed', e.message); }
+}
+
+/**
+ * Chat completion. Returns { content, usage }.
+ * @param {object} opts
+ * @param {string} opts.purpose  short label for cost tracking (e.g. "extract_posting")
+ * @param {Array}  opts.messages OpenAI-style messages
+ * @param {number} [opts.maxTokens]
+ * @param {string} [opts.effort] reasoning effort override
+ */
+export async function chat({ purpose, messages, maxTokens = 2048, effort, timeoutMs = 90_000 }) {
+  if (!aiEnabled()) throw new AiError('ระบบ AI ยังไม่พร้อมใช้งาน (ผู้ดูแลยังไม่ได้ตั้งค่า MINIMAX_API_KEY)', { code: 'ai_disabled', status: 503 });
+  if ((await tokensUsedToday()) >= config.minimax.dailyTokenBudget) {
+    throw new AiError('ใช้ AI ครบงบประมาณของวันนี้แล้ว', { code: 'ai_budget', status: 429 });
+  }
+
+  const body = {
+    model: config.minimax.model,
+    messages,
+    max_completion_tokens: maxTokens,
+    reasoning_effort: effort || config.minimax.reasoningEffort,
+  };
+
+  let lastErr;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const started = Date.now();
+    try {
+      const res = await fetch(`${config.minimax.baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${config.minimax.apiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      const json = await res.json().catch(() => ({}));
+      const baseCode = json?.base_resp?.status_code ?? 0;
+      if (!res.ok || baseCode !== 0) {
+        const msg = json?.base_resp?.status_msg || json?.error?.message || `HTTP ${res.status}`;
+        const retry = res.status >= 500 || res.status === 429 || RETRYABLE_BASE_CODES.has(baseCode);
+        throw Object.assign(new AiError(`MiniMax: ${msg}`), { retry });
+      }
+      const usage = json.usage || {};
+      const content = stripThink(json.choices?.[0]?.message?.content);
+      await logUsage({
+        purpose, model: body.model, ok: true, duration_ms: Date.now() - started,
+        prompt_tokens: usage.prompt_tokens || 0, completion_tokens: usage.completion_tokens || 0, total_tokens: usage.total_tokens || 0,
+      });
+      if (!content) throw Object.assign(new AiError('MiniMax ตอบกลับว่างเปล่า'), { retry: true });
+      return { content, usage, finishReason: json.choices?.[0]?.finish_reason };
+    } catch (e) {
+      lastErr = e;
+      const retry = e.retry ?? (e.name === 'TimeoutError' || e.name === 'TypeError');
+      await logUsage({ purpose, model: body.model, ok: false, duration_ms: Date.now() - started, error: String(e.message).slice(0, 500) });
+      if (!retry || attempt === 2) break;
+      await sleep(1000 * 2 ** attempt);
+    }
+  }
+  throw lastErr instanceof AiError ? lastErr : new AiError(lastErr?.message || 'MiniMax error');
+}
+
+/** Pull the first JSON object/array out of a model reply (handles ```json fences). */
+export function extractJson(text) {
+  const s = stripThink(text).replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '');
+  const start = s.search(/[[{]/);
+  if (start < 0) throw new AiError('AI ไม่ได้ตอบเป็น JSON');
+  const open = s[start];
+  const close = open === '{' ? '}' : ']';
+  let depth = 0, inStr = false, esc = false;
+  for (let i = start; i < s.length; i++) {
+    const c = s[i];
+    if (inStr) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') inStr = false; continue; }
+    if (c === '"') inStr = true;
+    else if (c === open) depth++;
+    else if (c === close && --depth === 0) return JSON.parse(s.slice(start, i + 1));
+  }
+  throw new AiError('JSON จาก AI ไม่สมบูรณ์');
+}
+
+/**
+ * Ask for JSON and validate with a zod schema. Retries once with the validation error.
+ */
+export async function chatJson({ purpose, messages, schema, maxTokens = 3000, effort }) {
+  let msgs = messages;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { content } = await chat({ purpose, messages: msgs, maxTokens, effort });
+    try {
+      return schema.parse(extractJson(content));
+    } catch (e) {
+      if (attempt === 1) throw new AiError(`ผลลัพธ์จาก AI ไม่ตรงรูปแบบ: ${String(e.message).slice(0, 300)}`);
+      msgs = [
+        ...messages,
+        { role: 'assistant', content },
+        { role: 'user', content: `JSON ไม่ถูกต้อง: ${String(e.message).slice(0, 500)}\nตอบใหม่เป็น JSON อย่างเดียวตามรูปแบบที่กำหนด` },
+      ];
+    }
+  }
+}
+
+/** Get-or-compute a cached AI result (shared data like summaries and answers). */
+export async function cached(purpose, keyParts, compute) {
+  const cache_key = sha256(`${purpose}:${JSON.stringify(keyParts)}`);
+  const hit = await db('ai_cache').where({ cache_key }).first();
+  if (hit) return JSON.parse(hit.value);
+  const value = await compute();
+  const row = { cache_key, purpose, value: JSON.stringify(value) };
+  await db('ai_cache').insert(row).onConflict('cache_key').merge();
+  return value;
+}

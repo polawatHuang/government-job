@@ -1,0 +1,157 @@
+// Shared front-end helpers.
+export const $ = (sel, root = document) => root.querySelector(sel);
+export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+export class ApiError extends Error {
+  constructor(status, error) { super(error?.message || 'เกิดข้อผิดพลาด'); this.status = status; this.code = error?.code; this.issues = error?.issues; }
+}
+
+export async function api(path, { method = 'GET', body, query } = {}) {
+  let url = `/api${path}`;
+  if (query) {
+    const qs = new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined && v !== null && v !== ''));
+    if ([...qs].length) url += `?${qs}`;
+  }
+  const res = await fetch(url, {
+    method,
+    headers: { 'X-Requested-With': 'fetch', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+    credentials: 'same-origin',
+  });
+  let json = null;
+  try { json = await res.json(); } catch { /* non-JSON */ }
+  if (!res.ok || !json?.ok) throw new ApiError(res.status, json?.error);
+  return json.data;
+}
+
+let mePromise;
+export const getMe = (refresh = false) => {
+  if (refresh || !mePromise) mePromise = api('/auth/me').catch(() => null);
+  return mePromise;
+};
+
+let metaPromise;
+export const getMeta = () => (metaPromise ||= api('/meta'));
+
+export function toast(message, type = '') {
+  let box = $('.toasts');
+  if (!box) { box = document.createElement('div'); box.className = 'toasts'; box.setAttribute('role', 'status'); document.body.append(box); }
+  const t = document.createElement('div');
+  t.className = `toast ${type ? `toast--${type}` : ''}`;
+  t.textContent = message;
+  box.append(t);
+  setTimeout(() => { t.style.transition = 'opacity .3s'; t.style.opacity = '0'; setTimeout(() => t.remove(), 300); }, 3200);
+}
+
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+export function thDate(iso, { short = false } = {}) {
+  if (!iso) return '-';
+  const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number);
+  return short ? `${d} ${TH_MONTHS[m - 1]}` : `${d} ${TH_MONTHS[m - 1]} ${String(y + 543)}`;
+}
+export const money = (n) => (n == null ? '' : Number(n).toLocaleString('th-TH'));
+export function salaryText(p) {
+  if (p.salary_min && p.salary_max && p.salary_min !== p.salary_max) return `${money(p.salary_min)}–${money(p.salary_max)}`;
+  const v = p.salary_max || p.salary_min;
+  return v ? money(v) : null;
+}
+export const todayTH = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
+export const daysUntil = (iso) => (iso ? Math.round((Date.parse(iso) - Date.parse(todayTH())) / 86400000) : null);
+
+/** Fade/slide elements in as they scroll into view. */
+let io;
+let scrollFallback = false;
+export function reveal(root = document) {
+  // A fast jump-scroll can skip past an element without it ever "intersecting";
+  // reveal anything that is already above the bottom of the viewport.
+  if (!scrollFallback) {
+    scrollFallback = true;
+    let raf = 0;
+    addEventListener('scroll', () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => $$('.reveal:not(.is-in)').forEach((el) => {
+        if (el.getBoundingClientRect().top < innerHeight) { el.classList.add('is-in'); io?.unobserve(el); }
+      }));
+    }, { passive: true });
+  }
+  io ||= 'IntersectionObserver' in window
+    ? new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -40px 0px' })
+    : null;
+  $$('.reveal:not(.is-in)', root).forEach((el, i) => {
+    if (!io) { el.classList.add('is-in'); return; }
+    el.style.transitionDelay = `${Math.min(i, 4) * 50}ms`;
+    io.observe(el);
+  });
+}
+
+/** Animated number count-up. */
+export function countUp(el, to, { duration = 1100 } = {}) {
+  const target = Number(to) || 0;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || target === 0) { el.textContent = target.toLocaleString('th-TH'); return; }
+  const start = performance.now();
+  const step = (t) => {
+    const k = Math.min(1, (t - start) / duration);
+    el.textContent = Math.round(target * (1 - (1 - k) ** 3)).toLocaleString('th-TH');
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+const STATUS = { open: ['เปิดรับ', 'ok'], closing: ['ใกล้ปิด', 'warn'], upcoming: ['เร็วๆ นี้', 'info'], closed: ['ปิดแล้ว', 'muted'] };
+
+export function jobCard(p, { distance = false } = {}) {
+  const [label, tone] = STATUS[p.open_status] || STATUS.open;
+  let big = '—';
+  let small = label;
+  if (p.open_status === 'upcoming') { big = String(Math.max(0, daysUntil(p.apply_start))); small = 'วันก่อนเปิด'; }
+  else if (p.open_status === 'closed') { big = '✕'; small = 'ปิดแล้ว'; }
+  else if (p.days_left != null) { big = p.days_left === 0 ? '!' : String(p.days_left); small = p.days_left === 0 ? 'วันสุดท้าย' : 'วันเหลือ'; }
+  const total = p.apply_start && p.apply_end ? Math.max(1, (Date.parse(p.apply_end) - Date.parse(p.apply_start)) / 86400000) : 30;
+  const used = p.open_status === 'closed' ? 100 : p.days_left == null || p.open_status === 'upcoming' ? 0 : Math.min(100, Math.max(3, 100 - (p.days_left / total) * 100));
+  const salary = salaryText(p);
+  return `<a class="job-card reveal" href="${esc(p.url)}">
+    <div class="job-card__top">
+      <div>
+        <h3 class="job-card__title">${esc(p.position || p.title)}</h3>
+        <p class="job-card__agency">${esc(p.agency || '')}</p>
+      </div>
+      <div class="job-card__deadline ${tone === 'ok' ? '' : `is-${tone}`}"><strong>${big}</strong><small>${small}</small></div>
+    </div>
+    <div class="job-card__meta">
+      ${p.province_name ? `<span>📍 ${esc(p.province_name)}${distance && p.distance_km != null ? ` · ${p.distance_km} กม.` : ''}</span>` : ''}
+      ${salary ? `<span>💰 ${salary}</span>` : ''}
+      ${p.vacancies ? `<span>👥 ${p.vacancies} อัตรา</span>` : ''}
+      ${p.apply_end ? `<span>🗓 ถึง ${thDate(p.apply_end, { short: true })}</span>` : ''}
+    </div>
+    <div class="chips">
+      <span class="chip">${esc(p.job_type_label)}</span>
+      ${p.kor_required === true ? '<span class="chip chip--info">ต้องมีภาค ก.</span>' : p.kor_required === false ? '<span class="chip chip--ok">ไม่ต้องมีภาค ก.</span>' : ''}
+      ${p.eligibility === 'eligible' ? '<span class="chip chip--ai">✦ ตรงกับคุณ</span>' : ''}
+    </div>
+    <div class="job-card__bar" aria-hidden="true"><i style="width:${used}%"></i></div>
+  </a>`;
+}
+
+export const skeletons = (n = 4) => Array.from({ length: n }, () => '<div class="skel"></div>').join('');
+
+/** Load an external script once (CDN libraries pinned to exact versions). */
+const loaded = {};
+export function loadScript(src) {
+  loaded[src] ||= new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = resolve;
+    s.onerror = reject;
+    document.head.append(s);
+  });
+  return loaded[src];
+}
+export function loadCss(href) {
+  if ($(`link[href="${href}"]`)) return;
+  const l = document.createElement('link');
+  l.rel = 'stylesheet';
+  l.href = href;
+  document.head.append(l);
+}

@@ -1,0 +1,9 @@
+node_modules/
+.env
+storage/
+dev.sqlite3
+public/jobs/*.html
+public/data/*.json
+public/sitemap.xml
+*.log
+.DS_Store

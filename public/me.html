@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>แผนของฉัน | สอบติด.ไทย</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b1033">
+<link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/app.css?v=1">
+</head>
+<body data-page="me">
+<div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+<header id="app-header"></header>
+<main id="main" class="container">
+  <section class="me-hero glass reveal">
+    <div>
+      <p class="muted" id="greet-time">สวัสดี</p>
+      <h1 style="font-size:clamp(1.5rem,5vw,2.2rem)" id="greet-name">…</h1>
+      <p id="goal-line" class="muted">ตั้งเป้าหมายเพื่อให้เราช่วยได้ตรงจุด</p>
+      <div class="chips" id="profile-chips"></div>
+    </div>
+    <div id="goal-countdown"></div>
+  </section>
+
+  <section class="section">
+    <div class="section__head reveal"><h2>⭐ ประกาศที่ฉันติดตาม</h2><a class="small" href="/jobs.html">ค้นหาเพิ่ม →</a></div>
+    <div class="jobs-list jobs-list--grid" id="saved"></div>
+  </section>
+
+  <section class="section">
+    <div class="section__head reveal"><h2><span class="ai-badge">✦</span> แนะนำสำหรับคุณ</h2></div>
+    <div class="hscroll" id="recs"></div>
+  </section>
+
+  <section class="section">
+    <div class="section__head reveal"><h2>🔖 การค้นหาที่บันทึกไว้</h2></div>
+    <div class="chips" id="searches"></div>
+  </section>
+
+  <section class="section card reveal">
+    <h2>บัญชีและความเป็นส่วนตัว</h2>
+    <div style="display:flex;flex-wrap:wrap;gap:8px">
+      <a class="btn btn--ghost btn--sm" href="/onboarding.html?next=/me.html">✏️ แก้ไขโปรไฟล์</a>
+      <button class="btn btn--ghost btn--sm" id="export">⬇️ ดาวน์โหลดข้อมูลของฉัน</button>
+      <button class="btn btn--ghost btn--sm" id="logout">ออกจากระบบ</button>
+      <button class="btn btn--danger btn--sm" id="delete">ลบบัญชี</button>
+    </div>
+  </section>
+</main>
+<footer id="app-footer"></footer>
+<nav id="app-tabbar" aria-label="เมนูหลัก"></nav>
+<script type="module" src="/js/app.js?v=1"></script>
+</body>
+</html>

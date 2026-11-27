@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ค้นหางานราชการ | สอบติด.ไทย</title>
+<meta name="description" content="ค้นหางานราชการ พนักงานราชการ ลูกจ้าง และรัฐวิสาหกิจที่เปิดรับสมัครอยู่ กรองตามจังหวัด วุฒิ ภาค ก. และหางานใกล้บ้าน">
+<meta name="theme-color" content="#0b1033">
+<link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/app.css?v=1">
+</head>
+<body data-page="jobs">
+<div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+<header id="app-header"></header>
+<main id="main" class="container">
+  <div class="search-head">
+    <div class="search-row">
+      <form class="searchbar" id="q-form" role="search">
+        <span aria-hidden="true">🔎</span>
+        <label class="sr-only" for="q">ค้นหา</label>
+        <input id="q" name="q" autocomplete="off" placeholder="ตำแหน่ง หน่วยงาน จังหวัด">
+        <button class="btn btn--primary btn--sm">ค้นหา</button>
+      </form>
+      <button class="btn btn--ghost btn--icon filter-btn" id="open-filters" aria-label="ตัวกรอง" aria-controls="filters">⚙︎<span class="sr-only">ตัวกรอง</span></button>
+    </div>
+    <div class="filter-pills" role="group" aria-label="สถานะ">
+      <button class="chip chip--btn" data-near>📍 ใกล้ฉัน</button>
+      <button class="chip chip--btn" data-status="active">ทั้งหมดที่ยังเปิด</button>
+      <button class="chip chip--btn" data-status="open">🟢 เปิดรับ</button>
+      <button class="chip chip--btn" data-status="closing">⏰ ใกล้ปิด</button>
+      <button class="chip chip--btn" data-status="upcoming">🔜 เร็วๆ นี้</button>
+      <button class="chip chip--btn" data-status="closed">ปิดแล้ว</button>
+    </div>
+  </div>
+
+  <div class="search-layout">
+    <form class="sheet" id="filters" aria-label="ตัวกรอง">
+      <h2>ตัวกรอง</h2>
+      <label class="field"><span>จังหวัด</span><select class="select" name="province"><option value="">ทุกจังหวัด</option></select></label>
+      <label class="field"><span>ภูมิภาค</span><select class="select" name="region">
+        <option value="">ทุกภาค</option><option value="central">ภาคกลาง</option><option value="north">ภาคเหนือ</option><option value="northeast">ภาคอีสาน</option>
+        <option value="east">ภาคตะวันออก</option><option value="west">ภาคตะวันตก</option><option value="south">ภาคใต้</option></select></label>
+      <label class="field"><span>ประเภทงาน</span><select class="select" name="job_type"><option value="">ทุกประเภท</option></select></label>
+      <label class="field"><span>วุฒิการศึกษา</span><select class="select" name="education"><option value="">ทุกวุฒิ</option></select></label>
+      <label class="field"><span>ภาค ก. ของ ก.พ.</span><select class="select" name="kor">
+        <option value="">ไม่ระบุ</option><option value="no">ไม่ต้องมีภาค ก.</option><option value="yes">ต้องมีภาค ก.</option></select></label>
+      <label class="field"><span>เงินเดือนขั้นต่ำ</span><select class="select" name="salary_min">
+        <option value="">ไม่ระบุ</option><option value="10000">10,000+</option><option value="15000">15,000+</option><option value="18000">18,000+</option><option value="25000">25,000+</option></select></label>
+      <label class="field"><span>เรียงตาม</span><select class="select" name="sort">
+        <option value="">ใกล้ปิดรับก่อน</option><option value="newest">ประกาศล่าสุด</option><option value="salary">เงินเดือนสูงสุด</option></select></label>
+      <div class="sheet__actions">
+        <button type="button" class="btn btn--ghost" id="reset-filters">ล้าง</button>
+        <button class="btn btn--primary btn--block">ดูผลลัพธ์</button>
+      </div>
+    </form>
+    <div class="sheet-backdrop" id="sheet-backdrop"></div>
+
+    <section aria-live="polite">
+      <div class="near-banner hidden" id="near-banner"></div>
+      <div class="result-bar">
+        <strong id="result-count">กำลังค้นหา…</strong>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="btn btn--ghost btn--sm hidden" id="save-search">🔖 บันทึกการค้นหา</button>
+          <div class="view-toggle" role="group" aria-label="มุมมอง">
+            <button aria-pressed="true" data-view="list">รายการ</button>
+            <button aria-pressed="false" data-view="map">แผนที่</button>
+          </div>
+        </div>
+      </div>
+      <div id="results" class="jobs-list"></div>
+      <div id="map" class="hidden"></div>
+      <div class="pager"><button class="btn btn--ghost hidden" id="more">โหลดเพิ่ม</button></div>
+    </section>
+  </div>
+</main>
+<footer id="app-footer"></footer>
+<nav id="app-tabbar" aria-label="เมนูหลัก"></nav>
+<script type="module" src="/js/app.js?v=1"></script>
+</body>
+</html>

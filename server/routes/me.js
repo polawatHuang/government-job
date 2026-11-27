@@ -1,0 +1,122 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { db, now } from '../db.js';
+import { ah, ok, HttpError } from '../middleware/http.js';
+import { requireUser } from '../middleware/auth.js';
+import { EDUCATION_LEVELS, KOR_STATUS, checkEligibility } from '../services/eligibility.js';
+import { serializePosting } from '../services/postings.js';
+import { SearchQuery } from '../services/search.js';
+import { parseJson, todayBangkok } from '../lib/util.js';
+
+const r = Router();
+r.use(requireUser);
+
+const Profile = z.object({
+  education_level: z.enum(Object.keys(EDUCATION_LEVELS)),
+  major: z.string().trim().max(120).optional().nullable(),
+  province_code: z.string().regex(/^\d{2}$/).optional().nullable(),
+  kor_status: z.enum(Object.keys(KOR_STATUS)),
+  goal_agency: z.string().trim().max(191).optional().nullable(),
+  goal_position: z.string().trim().max(191).optional().nullable(),
+  goal_exam_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable().or(z.literal('').transform(() => null)),
+});
+
+r.get('/profile', ah(async (req, res) => ok(res, (await db('user_profiles').where({ user_id: req.user.id }).first()) || null)));
+
+r.put('/profile', ah(async (req, res) => {
+  const data = Profile.parse(req.body);
+  const row = { ...data, user_id: req.user.id, onboarded_at: now() };
+  await db('user_profiles').insert(row).onConflict('user_id').merge();
+  ok(res, row);
+}));
+
+/** Postings that match the user's profile: active, eligible-ish, nearest province first. */
+r.get('/recommendations', ah(async (req, res) => {
+  const profile = await db('user_profiles').where({ user_id: req.user.id }).first();
+  if (!profile) return ok(res, []);
+  const rows = await db('job_postings as j').leftJoin('provinces as p', 'p.code', 'j.province_code')
+    .where('j.status', 'published').where((w) => w.where('j.apply_end', '>=', todayBangkok()).orWhereNull('j.apply_end'))
+    .orderBy('j.apply_end').limit(200).select('j.*', 'p.name_th as province_name');
+  const scored = rows.map((row) => {
+    const p = serializePosting(row);
+    const el = checkEligibility(p, profile);
+    let score = { eligible: 3, maybe: 1, unknown: 0, not_eligible: -5 }[el.verdict];
+    if (profile.province_code && row.province_code === profile.province_code) score += 2;
+    const goal = `${profile.goal_agency || ''} ${profile.goal_position || ''}`.trim();
+    if (goal && [row.agency, row.position, row.title].some((s) => s && goal.split(/\s+/).some((g) => g.length > 2 && s.includes(g)))) score += 3;
+    return { ...p, eligibility: el.verdict, score };
+  }).filter((p) => p.score > 0).sort((a, b) => b.score - a.score).slice(0, 12);
+  ok(res, scored);
+}));
+
+r.get('/saved', ah(async (req, res) => {
+  const rows = await db('saved_jobs as s').join('job_postings as j', 'j.id', 's.posting_id')
+    .leftJoin('provinces as p', 'p.code', 'j.province_code')
+    .where('s.user_id', req.user.id).orderBy('j.apply_end')
+    .select('j.*', 'p.name_th as province_name', 's.checklist', 's.created_at as saved_at');
+  ok(res, rows.map((r) => ({ ...serializePosting(r, { full: true }), checklist: parseJson(r.checklist, {}), saved_at: r.saved_at })));
+}));
+
+r.post('/saved/:id', ah(async (req, res) => {
+  const id = Number(req.params.id);
+  if (!(await db('job_postings').where({ id, status: 'published' }).first('id'))) throw new HttpError(404, 'ไม่พบประกาศ');
+  await db('saved_jobs').insert({ user_id: req.user.id, posting_id: id, checklist: '{}' }).onConflict(['user_id', 'posting_id']).ignore();
+  ok(res, true, 201);
+}));
+
+r.delete('/saved/:id', ah(async (req, res) => {
+  await db('saved_jobs').where({ user_id: req.user.id, posting_id: Number(req.params.id) }).del();
+  ok(res, true);
+}));
+
+r.put('/saved/:id/checklist', ah(async (req, res) => {
+  const checklist = z.record(z.string().regex(/^\d{1,2}$/), z.boolean()).parse(req.body?.checklist || {});
+  const n = await db('saved_jobs').where({ user_id: req.user.id, posting_id: Number(req.params.id) }).update({ checklist: JSON.stringify(checklist) });
+  if (!n) throw new HttpError(404, 'ยังไม่ได้บันทึกประกาศนี้');
+  ok(res, checklist);
+}));
+
+r.get('/searches', ah(async (req, res) => {
+  const rows = await db('saved_searches').where({ user_id: req.user.id }).orderBy('id', 'desc');
+  ok(res, rows.map((r) => ({ ...r, query: parseJson(r.query, {}) })));
+}));
+
+r.post('/searches', ah(async (req, res) => {
+  const body = z.object({ label: z.string().trim().min(1).max(191), query: z.record(z.string(), z.any()) }).parse(req.body);
+  const query = SearchQuery.partial().parse(body.query);
+  if ((await db('saved_searches').where({ user_id: req.user.id }).count({ n: 'id' }).first()).n >= 20) throw new HttpError(400, 'บันทึกการค้นหาได้สูงสุด 20 รายการ');
+  const [id] = await db('saved_searches').insert({ user_id: req.user.id, label: body.label, query: JSON.stringify(query) });
+  ok(res, { id: typeof id === 'object' ? id.id : id }, 201);
+}));
+
+r.delete('/searches/:id', ah(async (req, res) => {
+  await db('saved_searches').where({ user_id: req.user.id, id: Number(req.params.id) }).del();
+  ok(res, true);
+}));
+
+/** PDPA: export everything we hold about the user. */
+r.get('/export', ah(async (req, res) => {
+  const uid = req.user.id;
+  const [user, profile, saved, searches] = await Promise.all([
+    db('users').where({ id: uid }).first('id', 'email', 'display_name', 'role', 'created_at'),
+    db('user_profiles').where({ user_id: uid }).first(),
+    db('saved_jobs').where({ user_id: uid }),
+    db('saved_searches').where({ user_id: uid }),
+  ]);
+  res.setHeader('Content-Disposition', 'attachment; filename="my-data.json"');
+  ok(res, { user, profile, saved_jobs: saved, saved_searches: searches });
+}));
+
+/** PDPA: delete account and all personal data. */
+r.delete('/account', ah(async (req, res) => {
+  const uid = req.user.id;
+  await db.transaction(async (trx) => {
+    for (const t of ['saved_jobs', 'saved_searches', 'user_profiles', 'sessions']) await trx(t).where({ user_id: uid }).del();
+    await trx('users').where({ id: uid }).del();
+    await trx('audit_log').insert({ action: 'account_deleted', target: `user:${uid}` });
+  });
+  res.clearCookie('sid', { path: '/' });
+  ok(res, true);
+}));
+
+export default r;

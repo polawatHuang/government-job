@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>เข้าสู่ระบบ | สอบติด.ไทย</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b1033">
+<link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/app.css?v=1">
+</head>
+<body data-page="auth">
+<div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+<header id="app-header"></header>
+<main id="main" class="auth-wrap">
+  <div class="auth-card glass reveal">
+    <div style="text-align:center;margin-bottom:18px">
+      <div class="logo__mark" style="width:56px;height:56px;border-radius:18px;font-size:1.6rem;margin:0 auto 12px">ส</div>
+      <h1 style="font-size:1.6rem" id="auth-title">ยินดีต้อนรับกลับมา</h1>
+      <p class="muted" id="auth-sub">เข้าสู่ระบบเพื่อดูงานที่ตรงกับคุณ</p>
+    </div>
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-mode="login">เข้าสู่ระบบ</button>
+      <button role="tab" aria-selected="false" data-mode="register">สมัครสมาชิก</button>
+    </div>
+    <form id="auth-form" novalidate>
+      <label class="field hidden" data-register><span>ชื่อที่ใช้แสดง</span><input class="input" name="display_name" maxlength="100" autocomplete="nickname"></label>
+      <label class="field"><span>อีเมล</span><input class="input" name="email" type="email" required autocomplete="email" inputmode="email"></label>
+      <label class="field"><span>รหัสผ่าน</span><input class="input" name="password" type="password" required minlength="8" autocomplete="current-password"></label>
+      <label class="check hidden" data-register><input type="checkbox" name="accept_terms"><span>ฉันยอมรับ<a href="/terms.html" target="_blank">เงื่อนไขการใช้งาน</a>และ<a href="/privacy.html" target="_blank">นโยบายความเป็นส่วนตัว</a> และยินยอมให้ใช้ข้อมูลโปรไฟล์เพื่อแนะนำงานที่เหมาะสม</span></label>
+      <p class="form-error" id="auth-error" role="alert"></p>
+      <button class="btn btn--primary btn--block btn--glow" id="auth-submit">เข้าสู่ระบบ</button>
+    </form>
+  </div>
+</main>
+<footer id="app-footer"></footer>
+<nav id="app-tabbar" aria-label="เมนูหลัก"></nav>
+<script type="module" src="/js/app.js?v=1"></script>
+</body>
+</html>

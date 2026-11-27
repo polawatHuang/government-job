@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ภาพรวมการเปิดรับสมัครงานราชการ | สอบติด.ไทย</title>
+<meta name="description" content="Dashboard ภาพรวมการเปิดรับสมัครงานราชการและสอบภาครัฐทั่วประเทศ อัปเดตทุกวัน พร้อม AI insight ประจำสัปดาห์">
+<meta name="theme-color" content="#0b1033">
+<link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/app.css?v=1">
+</head>
+<body data-page="dashboard">
+<div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+<header id="app-header"></header>
+<main id="main" class="container">
+  <section class="hero" style="text-align:left;padding-bottom:0">
+    <span class="hero__eyebrow glass reveal"><i class="dot" style="width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block"></i> อัปเดตล่าสุด <span id="updated">-</span></span>
+    <h1 class="reveal" style="margin-left:0">ภาพรวมตลาดงาน<span class="grad-text">ภาครัฐ</span></h1>
+    <p class="hero__lead reveal" style="margin-left:0">ตอนนี้หน่วยงานไหนเปิดรับ ภาคไหนมีงานเยอะ และอะไรกำลังจะปิดรับ ดูได้ในหน้าเดียว</p>
+  </section>
+
+  <section class="kpis" aria-label="ตัวเลขสำคัญ">
+    <div class="kpi kpi--accent reveal"><span class="kpi__icon">🔥</span><span class="kpi__label">เปิดรับสมัครตอนนี้</span><strong class="kpi__value" data-kpi="open_now">0</strong><span class="kpi__sub">ประกาศ</span></div>
+    <div class="kpi glass reveal"><span class="kpi__icon">👥</span><span class="kpi__label">อัตราว่างรวม</span><strong class="kpi__value" data-kpi="vacancies">0</strong><span class="kpi__sub">อัตรา</span></div>
+    <div class="kpi glass reveal"><span class="kpi__icon">⏰</span><span class="kpi__label">ปิดรับใน 7 วัน</span><strong class="kpi__value" data-kpi="closing_7d">0</strong><span class="kpi__sub">ประกาศ</span></div>
+    <div class="kpi glass reveal"><span class="kpi__icon">🔜</span><span class="kpi__label">กำลังจะเปิดรับ</span><strong class="kpi__value" data-kpi="upcoming">0</strong><span class="kpi__sub">ประกาศ</span></div>
+  </section>
+
+  <section class="insight reveal hidden" id="insight">
+    <span class="ai-badge" style="color:#fff;-webkit-text-fill-color:#fff">✦ AI Insight ประจำสัปดาห์</span>
+    <h2 id="insight-headline" style="margin-top:8px"></h2>
+    <ol id="insight-list"></ol>
+  </section>
+
+  <div class="dash-grid section">
+    <section class="card reveal span-2">
+      <h2>ประกาศใหม่รายเดือน</h2>
+      <div class="chart-box"><canvas id="chart-monthly" aria-label="กราฟจำนวนประกาศรายเดือน" role="img"></canvas></div>
+    </section>
+    <section class="card reveal">
+      <h2>ประเภทงานที่เปิดรับ</h2>
+      <div class="chart-box"><canvas id="chart-type" aria-label="สัดส่วนประเภทงาน" role="img"></canvas></div>
+    </section>
+    <section class="card reveal">
+      <h2>แยกตามภูมิภาค</h2>
+      <div class="bar-list" id="by-region"></div>
+    </section>
+    <section class="card reveal">
+      <h2>10 จังหวัดที่เปิดรับมากที่สุด</h2>
+      <div class="bar-list" id="by-province"></div>
+    </section>
+    <section class="card reveal">
+      <h2>กระทรวงที่เปิดรับมากที่สุด</h2>
+      <div class="bar-list" id="by-ministry"></div>
+    </section>
+    <section class="card reveal">
+      <h2>⏰ ปิดรับใน 7 วัน</h2>
+      <ul class="mini-list" id="closing"></ul>
+    </section>
+    <section class="card reveal">
+      <h2>📝 ปฏิทินสอบที่กำลังจะถึง</h2>
+      <ul class="mini-list" id="exams"></ul>
+    </section>
+  </div>
+</main>
+<footer id="app-footer"></footer>
+<nav id="app-tabbar" aria-label="เมนูหลัก"></nav>
+<script type="module" src="/js/app.js?v=1"></script>
+</body>
+</html>
