@@ -1,8 +1,14 @@
 /** Phase 1 schema: users, profiles, sources, job postings, AI + cron bookkeeping. */
 export async function up(knex) {
   const isMysql = knex.client.config.client === 'mysql2';
+  // MySQL/MariaDB commit each CREATE TABLE immediately, so a failed first run can leave some
+  // tables behind. Skipping tables that already exist makes re-running this migration safe.
+  const createTable = async (name, fn) => {
+    if (await knex.schema.hasTable(name)) return;
+    await knex.schema.createTable(name, fn);
+  };
 
-  await knex.schema.createTable('users', (t) => {
+  await createTable('users', (t) => {
     t.increments('id');
     t.string('email', 191).notNullable().unique();
     t.string('password_hash', 100).notNullable();
@@ -11,14 +17,14 @@ export async function up(knex) {
     t.timestamp('created_at').defaultTo(knex.fn.now());
   });
 
-  await knex.schema.createTable('sessions', (t) => {
+  await createTable('sessions', (t) => {
     t.string('token_hash', 64).primary();
     t.integer('user_id').unsigned().notNullable().references('users.id').onDelete('CASCADE');
     t.timestamp('expires_at').notNullable();
     t.timestamp('created_at').defaultTo(knex.fn.now());
   });
 
-  await knex.schema.createTable('provinces', (t) => {
+  await createTable('provinces', (t) => {
     t.string('code', 4).primary();
     t.string('name_th', 60).notNullable();
     t.string('name_en', 60).notNullable();
@@ -27,7 +33,7 @@ export async function up(knex) {
     t.decimal('lng', 9, 6).notNullable();
   });
 
-  await knex.schema.createTable('user_profiles', (t) => {
+  await createTable('user_profiles', (t) => {
     t.integer('user_id').unsigned().primary().references('users.id').onDelete('CASCADE');
     t.string('education_level', 20); // m6 | vocational | high_vocational | bachelor | master | doctorate
     t.string('major', 120);
@@ -39,7 +45,7 @@ export async function up(knex) {
     t.timestamp('onboarded_at');
   });
 
-  await knex.schema.createTable('sources', (t) => {
+  await createTable('sources', (t) => {
     t.increments('id');
     t.string('name', 191).notNullable();
     t.string('type', 20).notNullable(); // html | rss | manual
@@ -50,7 +56,7 @@ export async function up(knex) {
     t.string('last_status', 500);
   });
 
-  await knex.schema.createTable('job_postings', (t) => {
+  await createTable('job_postings', (t) => {
     t.increments('id');
     t.string('slug', 191).notNullable();
     t.integer('source_id').unsigned().references('sources.id').onDelete('SET NULL');
@@ -93,13 +99,13 @@ export async function up(knex) {
     t.index(['job_type']);
   });
 
-  await knex.schema.createTable('job_posting_raw', (t) => {
+  await createTable('job_posting_raw', (t) => {
     t.integer('posting_id').unsigned().primary().references('job_postings.id').onDelete('CASCADE');
     isMysql ? t.specificType('text', 'MEDIUMTEXT') : t.text('text');
     t.timestamp('fetched_at').defaultTo(knex.fn.now());
   });
 
-  await knex.schema.createTable('saved_jobs', (t) => {
+  await createTable('saved_jobs', (t) => {
     t.integer('user_id').unsigned().notNullable().references('users.id').onDelete('CASCADE');
     t.integer('posting_id').unsigned().notNullable().references('job_postings.id').onDelete('CASCADE');
     t.text('checklist'); // JSON: { "<doc index>": true }
@@ -107,7 +113,7 @@ export async function up(knex) {
     t.primary(['user_id', 'posting_id']);
   });
 
-  await knex.schema.createTable('saved_searches', (t) => {
+  await createTable('saved_searches', (t) => {
     t.increments('id');
     t.integer('user_id').unsigned().notNullable().references('users.id').onDelete('CASCADE');
     t.string('label', 191).notNullable();
@@ -116,14 +122,14 @@ export async function up(knex) {
     t.timestamp('created_at').defaultTo(knex.fn.now());
   });
 
-  await knex.schema.createTable('ai_cache', (t) => {
+  await createTable('ai_cache', (t) => {
     t.string('cache_key', 64).primary();
     t.string('purpose', 40).notNullable();
     t.text('value').notNullable();
     t.timestamp('created_at').defaultTo(knex.fn.now());
   });
 
-  await knex.schema.createTable('ai_usage_log', (t) => {
+  await createTable('ai_usage_log', (t) => {
     t.increments('id');
     t.string('purpose', 40).notNullable();
     t.string('model', 60).notNullable();
@@ -137,7 +143,7 @@ export async function up(knex) {
     t.index(['created_at']);
   });
 
-  await knex.schema.createTable('cron_runs', (t) => {
+  await createTable('cron_runs', (t) => {
     t.increments('id');
     t.string('job', 40).notNullable();
     t.timestamp('started_at').defaultTo(knex.fn.now());
@@ -146,12 +152,12 @@ export async function up(knex) {
     t.text('message');
   });
 
-  await knex.schema.createTable('job_locks', (t) => {
+  await createTable('job_locks', (t) => {
     t.string('name', 40).primary();
     t.timestamp('locked_until').notNullable();
   });
 
-  await knex.schema.createTable('audit_log', (t) => {
+  await createTable('audit_log', (t) => {
     t.increments('id');
     t.integer('user_id').unsigned();
     t.string('action', 60).notNullable();
@@ -164,7 +170,8 @@ export async function up(knex) {
     // Thai has no spaces, so only the ngram parser makes FULLTEXT useful. MariaDB has no ngram
     // parser: skip the index there and search falls back to LIKE (see services/search.js).
     try {
-      await knex.raw('ALTER TABLE job_postings ADD FULLTEXT ft_job_search (title, agency, position, location_text) WITH PARSER ngram');
+      const [idx] = await knex.raw("SELECT 1 FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'job_postings' AND index_name = 'ft_job_search' LIMIT 1");
+      if (!idx.length) await knex.raw('ALTER TABLE job_postings ADD FULLTEXT ft_job_search (title, agency, position, location_text) WITH PARSER ngram');
     } catch (e) {
       console.warn('ngram FULLTEXT not available (MariaDB?): keyword search will use LIKE.', e.message);
     }
