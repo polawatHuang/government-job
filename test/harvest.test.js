@@ -19,6 +19,8 @@ let server;
 let base;
 let cookie = '';
 const aiCalls = [];
+// The agency home page can be held open so a harvest is provably still running (no timing guesses).
+let siteGate = Promise.resolve();
 
 const HOME = `<html><body>
   <nav><a href="/">หน้าแรก</a><a href="/news/jobs">ข่าวรับสมัครงาน</a><a href="https://other.test/x">เว็บอื่น</a></nav>
@@ -58,7 +60,7 @@ before(async () => {
       }));
     }
     if (u === 'https://agency.test/robots.txt') return html('User-agent: *\nDisallow: /private', 200);
-    if (u === 'https://agency.test/') { await new Promise((r) => setTimeout(r, 400)); return html(HOME); } // slow site keeps the run going
+    if (u === 'https://agency.test/') { await siteGate; return html(HOME); }
     if (u === 'https://agency.test/news/jobs') return html(JOBS);
     const m = u.match(/^https:\/\/agency\.test\/p\/(\d)$/);
     if (m) return html(NOTICE(m[1]));
@@ -93,10 +95,15 @@ test('keyword fallback follows the jobs section and skips results and procuremen
 
 test('one click: crawls every source, MiniMax picks links and reads the new notices', async () => {
   await db('sources').insert({ name: 'กรมทดสอบ', type: 'auto', url: 'https://agency.test/', config: '{}', enabled: true });
+  let release;
+  siteGate = new Promise((r) => { release = r; });
   const start = await call('POST', '/api/admin/harvest');
   assert.equal(start.status, 202);
   assert.equal(start.json.data.status, 'running');
-  assert.equal((await call('POST', '/api/admin/harvest')).json.data.id, start.json.data.id, 'a second click joins the running harvest');
+  const second = await call('POST', '/api/admin/harvest');
+  const first = await db('cron_runs').where({ id: start.json.data.id }).first();
+  assert.equal(second.json.data.id, start.json.data.id, `a second click joins the running harvest (first run: ${JSON.stringify(first)})`);
+  release();
 
   let run;
   for (let i = 0; i < 200; i++) {
