@@ -14,8 +14,14 @@ const SUGGEST = {
 export async function initChatbot() {
   const me = await getMe();
   document.body.insertAdjacentHTML('beforeend', `
-    <button class="bot-fab" id="bot-fab" aria-label="คุยกับน้องติด ผู้ช่วย AI" aria-expanded="false" aria-controls="bot-panel">
-      <img src="/img/mascot.svg" alt="" width="46" height="46"><span class="bot-fab__ping" aria-hidden="true"></span>
+    <div class="bot-dock" id="bot-dock">
+      <button class="bot-hide" id="bot-hide" type="button" aria-label="ซ่อนน้องติด" title="ซ่อนน้องติด">✕</button>
+      <button class="bot-fab" id="bot-fab" aria-label="คุยกับน้องติด ผู้ช่วย AI" aria-expanded="false" aria-controls="bot-panel">
+        <img src="/img/mascot.svg" alt="" width="46" height="46"><span class="bot-fab__ping" aria-hidden="true"></span>
+      </button>
+    </div>
+    <button class="bot-peek" id="bot-peek" type="button" aria-label="แสดงน้องติด ผู้ช่วย AI" title="แสดงน้องติด" hidden>
+      <img src="/img/mascot.svg" alt="" width="26" height="26"><span>น้องติด</span>
     </button>
     <section class="bot-panel" id="bot-panel" role="dialog" aria-label="น้องติด ผู้ช่วย AI" hidden>
       <header class="bot-head">
@@ -63,6 +69,21 @@ export async function initChatbot() {
     if (v) { paint(); form.q.focus(); fab.querySelector('.bot-fab__ping')?.remove(); }
   };
   fab.addEventListener('click', () => open(panel.hidden));
+
+  // Hide/show the floating mascot; remembered on this device.
+  const dock = $('#bot-dock');
+  const peek = $('#bot-peek');
+  const setHidden = (h, focus = false) => {
+    dock.hidden = h;
+    peek.hidden = !h;
+    try { localStorage.setItem('chatbot:hidden', h ? '1' : '0'); } catch { /* private mode */ }
+    if (focus) (h ? peek : fab).focus();
+  };
+  let startHidden = false;
+  try { startHidden = localStorage.getItem('chatbot:hidden') === '1'; } catch { /* ignore */ }
+  setHidden(startHidden);
+  $('#bot-hide').addEventListener('click', () => setHidden(true, true));
+  peek.addEventListener('click', () => setHidden(false, true));
   $('#bot-close').addEventListener('click', () => open(false));
   $('#bot-clear').addEventListener('click', () => { messages = []; write(messages); paint(); });
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) open(false); });

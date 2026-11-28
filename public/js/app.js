@@ -115,7 +115,7 @@ offlineBadge();
 bell();
 import('./fx.js').then((m) => m.initFx()).catch((e) => console.warn('fx', e));
 if (!['exam-take', 'tutor', 'exam-offline', 'story-new', 'interview'].includes(document.body.dataset.page)) {
-  import('./chatbot.js').then((m) => m.initChatbot()).catch((e) => console.warn('chatbot', e));
+  import('./chatbot.js?v=4').then((m) => m.initChatbot()).catch((e) => console.warn('chatbot', e));
 }
 
 // 3D scenes: the glass blob behind every hero, and a softer full-screen version on focused pages.

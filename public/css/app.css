@@ -775,17 +775,27 @@ a.mission:hover { text-decoration: none; border-color: var(--brand); }
 .map3d canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; }
 
 /* ---------- น้องติด chatbot ---------- */
-.bot-fab { position: fixed; z-index: 140; right: 16px; bottom: calc(var(--tabbar-h) + 26px + env(safe-area-inset-bottom)); width: 62px; height: 62px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center;
+.bot-dock { position: fixed; z-index: 140; right: 16px; bottom: calc(var(--tabbar-h) + 26px + env(safe-area-inset-bottom)); }
+.bot-fab { position: relative; width: 62px; height: 62px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center;
   background: linear-gradient(var(--bg-elev), var(--bg-elev)) padding-box, var(--grad-ai) border-box; border: 2.5px solid transparent; background-size: 100% 100%, 300% 100%;
   box-shadow: 0 14px 30px -10px rgba(109, 40, 217, .55); animation: shimmer 6s linear infinite, botBob 3.2s ease-in-out infinite; transition: transform .25s cubic-bezier(.3,1.6,.6,1); }
 .bot-fab:hover { transform: scale(1.08) rotate(-6deg); }
 .bot-fab img { width: 46px; height: 46px; }
 .bot-fab__ping { position: absolute; top: 4px; right: 4px; width: 12px; height: 12px; border-radius: 50%; background: #10b981; border: 2px solid var(--bg-elev); animation: pulse 2s infinite; color: #10b981; }
 @keyframes botBob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -5px; } }
-@media (min-width: 900px) { .bot-fab { bottom: 24px; right: 24px; } }
-body[data-page="story"] .bot-fab { bottom: calc(var(--tabbar-h) + 96px + env(safe-area-inset-bottom)); }
-@media (min-width: 900px) { body[data-page="story"] .bot-fab { bottom: 96px; } }
-body.bot-open .bot-fab { display: none; }
+@media (min-width: 900px) { .bot-dock { bottom: 24px; right: 24px; } }
+body[data-page="story"] .bot-dock { bottom: calc(var(--tabbar-h) + 96px + env(safe-area-inset-bottom)); }
+@media (min-width: 900px) { body[data-page="story"] .bot-dock { bottom: 96px; } }
+body.bot-open .bot-dock, .bot-dock[hidden], .bot-peek[hidden] { display: none; }
+/* Close (hide) button on the floating mascot */
+.bot-hide { position: absolute; top: -6px; left: -6px; z-index: 1; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--border); background: var(--bg-elev); color: var(--text-2); font-size: 12px; line-height: 1; cursor: pointer; display: grid; place-items: center; box-shadow: var(--shadow-sm); opacity: .9; transition: transform .2s, opacity .2s, background .2s; }
+.bot-hide:hover, .bot-hide:focus-visible { opacity: 1; transform: scale(1.12); background: var(--danger); color: #fff; border-color: transparent; }
+@media (hover: hover) { .bot-hide { opacity: 0; } .bot-dock:hover .bot-hide, .bot-hide:focus-visible { opacity: 1; } }
+/* Collapsed state: a small tab peeking from the right edge brings น้องติด back */
+.bot-peek { position: fixed; z-index: 140; right: 0; bottom: calc(var(--tabbar-h) + 40px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 4px; padding: 5px 8px 5px 6px; border: 1px solid var(--border); border-right: 0; border-radius: 16px 0 0 16px; background: var(--surface-strong); box-shadow: var(--shadow); cursor: pointer; color: var(--text-2); font: inherit; font-size: .75rem; font-weight: 600; transform: translateX(calc(100% - 38px)); transition: transform .3s cubic-bezier(.2,.9,.2,1); }
+.bot-peek img { width: 26px; height: 26px; }
+.bot-peek:hover, .bot-peek:focus-visible { transform: none; }
+@media (min-width: 900px) { .bot-peek { bottom: 32px; } }
 .bot-panel { position: fixed; z-index: 150; left: 0; right: 0; bottom: 0; height: min(78dvh, 640px); display: flex; flex-direction: column; background: var(--bg-elev); border-radius: 26px 26px 0 0; box-shadow: var(--shadow-lg); border: 1px solid var(--border); animation: botIn .35s cubic-bezier(.2,.9,.2,1); }
 .bot-panel[hidden] { display: none; }
 @media (min-width: 640px) { .bot-panel { left: auto; right: 24px; bottom: 24px; width: 390px; height: min(600px, calc(100dvh - 48px)); border-radius: 24px; } }
