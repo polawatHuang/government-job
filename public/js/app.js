@@ -28,7 +28,7 @@ async function shell() {
   header.className = 'header';
   header.innerHTML = `<div class="container header__in">
     <a class="logo" href="/"><span class="logo__mark">ส</span><span>สอบติด<span class="grad-text">.ไทย</span></span></a>
-    <nav class="nav">${NAV.map(([href, label, , key]) => `<a href="${href}"${cur(key)}>${label}</a>`).join('')}</nav>
+    <nav class="nav" aria-label="เมนูนำทางหลัก">${NAV.map(([href, label, , key]) => `<a href="${href}"${cur(key)}>${label}</a>`).join('')}</nav>
     <div class="header__right" id="header-right"><a class="btn btn--primary btn--sm" href="/auth.html">เข้าสู่ระบบ</a></div>
   </div>`;
   const tabbar = $('#app-tabbar');
@@ -114,6 +114,9 @@ await shell().catch(() => {});
 offlineBadge();
 bell();
 import('./fx.js').then((m) => m.initFx()).catch((e) => console.warn('fx', e));
+if (!['exam-take', 'tutor', 'exam-offline', 'story-new'].includes(document.body.dataset.page)) {
+  import('./chatbot.js').then((m) => m.initChatbot()).catch((e) => console.warn('chatbot', e));
+}
 
 // 3D scenes: the glass blob behind every hero, and a softer full-screen version on focused pages.
 {

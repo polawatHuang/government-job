@@ -139,7 +139,7 @@ export function renderJobPage(p) {
       </section>
     </div>
 
-    <aside class="job-col job-col--side">
+    <div class="job-col job-col--side">
       <section class="card reveal">
         <h2>ไทม์ไลน์</h2>
         <ol class="timeline">
@@ -150,7 +150,7 @@ export function renderJobPage(p) {
 
       <section class="card ask reveal" id="ask">
         <header class="ai-card__head"><span class="ai-badge">✦ ถาม AI เกี่ยวกับประกาศนี้</span></header>
-        <div class="ask__log" data-ask-log>
+        <div class="ask__log" data-ask-log role="log" tabindex="0" aria-label="บทสนทนากับ AI">
           <div class="bubble bubble--ai">สงสัยอะไรในประกาศนี้ ถามได้เลย เช่น "สมัครทางไหน" หรือ "ต้องใช้เอกสารอะไรบ้าง"</div>
         </div>
         <div class="ask__suggest" data-ask-suggest>
@@ -164,12 +164,13 @@ export function renderJobPage(p) {
 
       <section class="card reveal">
         <h2>เอกสารต้นฉบับ</h2>
+        ${p.pdf_url || p.pdf_file ? `<button class="btn btn--primary btn--block" data-action="view-pdf" style="margin-bottom:10px">📄 อ่านประกาศฉบับเต็มในหน้านี้</button>` : ''}
         <a class="doc-link" href="${e(p.pdf_url || p.source_url)}" target="_blank" rel="noopener nofollow">
           <span class="doc-link__icon">PDF</span><span><strong>ประกาศรับสมัครฉบับเต็ม</strong><small class="muted">${e(p.source_name || 'แหล่งที่มา')}</small></span>
         </a>
         ${p.source_url && p.pdf_url && p.source_url !== p.pdf_url ? `<a class="small" href="${e(p.source_url)}" target="_blank" rel="noopener nofollow">หน้าประกาศของหน่วยงาน ↗</a>` : ''}
       </section>
-    </aside>
+    </div>
   </div>
 </article>`;
 

@@ -210,3 +210,18 @@ if (qs.get('verified') === '1') { toast('✅ ยืนยันอีเมล�
 if (qs.get('verified') === '0') toast('ลิงก์ยืนยันไม่ถูกต้องหรือหมดอายุ กดส่งใหม่ได้ที่แถบด้านบน', 'error');
 if (qs.get('line') === 'linked') toast('💚 เชื่อมบัญชี LINE แล้ว');
 if ([...qs.keys()].length) history.replaceState(null, '', location.pathname + location.hash);
+
+// ---------- privacy center (per-purpose consent) ----------
+async function drawConsents() {
+  const c = await api('/me/consents');
+  const box = $('#consent-body');
+  box.innerHTML = Object.entries(c.purposes).map(([k, p]) => `<label class="switch"><span><strong>${esc(p.label)}</strong><small class="muted" style="display:block">${esc(p.desc)}</small></span>
+    <input type="checkbox" data-consent="${k}" ${c.granted[k] ? 'checked' : ''}></label>`).join('') + `<p class="small muted" style="margin-top:8px">เวอร์ชันความยินยอม ${esc(c.version)} · อ่าน<a href="/privacy.html">นโยบายความเป็นส่วนตัว</a></p>`;
+  box.querySelectorAll('[data-consent]').forEach((i) => i.addEventListener('change', async () => {
+    try {
+      await api('/me/consents', { method: 'PUT', body: { granted: { [i.dataset.consent]: i.checked } } });
+      toast(i.checked ? 'อนุญาตแล้ว ✨' : 'ถอนความยินยอมแล้ว');
+    } catch (err) { i.checked = !i.checked; toast(err.message, 'error'); }
+  }));
+}
+drawConsents();

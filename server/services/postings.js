@@ -6,6 +6,7 @@ import { politeFetch } from './fetcher.js';
 import { htmlToText, isPdf, looksScanned, pdfToText } from './documents.js';
 import { parseJson, sha256, slugify, todayBangkok } from '../lib/util.js';
 import { locatePosting } from './geocode.js';
+import { savePdf } from './media.js';
 
 export const JOB_TYPES = {
   civil_servant: 'ข้าราชการ',
@@ -113,9 +114,12 @@ export async function fetchPostingText(posting) {
   let pdfUrl = posting.pdf_url;
   let title = posting.title;
 
+  let pdfFile = null;
+  const keep = async (buf) => { if (!pdfFile) pdfFile = await savePdf(buf).catch(() => null); };
   const main = await politeFetch(posting.source_url);
   if (isPdf(main.buffer, main.contentType)) {
     parts.push(await pdfToText(main.buffer));
+    await keep(main.buffer);
     pdfUrl ||= main.finalUrl;
   } else {
     const page = htmlToText(main.buffer.toString('utf8'), main.finalUrl);
@@ -125,10 +129,10 @@ export async function fetchPostingText(posting) {
   }
   if (pdfUrl && pdfUrl !== main.finalUrl) {
     const pdf = await politeFetch(pdfUrl, { accept: 'application/pdf' });
-    if (isPdf(pdf.buffer, pdf.contentType)) parts.push(await pdfToText(pdf.buffer));
+    if (isPdf(pdf.buffer, pdf.contentType)) { parts.push(await pdfToText(pdf.buffer)); await keep(pdf.buffer); }
   }
   const text = parts.filter(Boolean).join('\n\n----\n\n');
-  return { text, pdfUrl, title };
+  return { text, pdfUrl, title, pdfFile };
 }
 
 /** Full pipeline for one posting: fetch -> AI extract -> publish or queue for review. */
@@ -142,7 +146,7 @@ export async function processPosting(id) {
       const fetched = await fetchPostingText(posting);
       title = fetched.title || title;
       await db('job_posting_raw').insert({ posting_id: id, text: fetched.text });
-      await db('job_postings').where({ id }).update({ pdf_url: fetched.pdfUrl, title: title.slice(0, 500) });
+      await db('job_postings').where({ id }).update({ pdf_url: fetched.pdfUrl, pdf_file: fetched.pdfFile, title: title.slice(0, 500) });
       raw = { text: fetched.text };
     }
     if (looksScanned(raw.text)) {

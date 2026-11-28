@@ -52,7 +52,7 @@ before(async () => {
   };
   server = createApp().listen(0);
   base = `http://127.0.0.1:${server.address().port}`;
-  await call('POST', '/api/auth/register', { email: 'g@example.test', password: 'test-pass-123', display_name: 'นักสู้', accept_terms: true });
+  await call('POST', '/api/auth/register', { email: 'g@example.test', password: 'test-pass-123', display_name: 'นักสู้', accept_terms: true, consents: { personalization: true, ai_processing: true } });
   await call('PUT', '/api/me/profile', { education_level: 'bachelor', major: 'คอมพิวเตอร์', province_code: '50', kor_status: 'none', goal_agency: 'กรมทดสอบ' });
 });
 
@@ -131,7 +131,7 @@ test('leaderboard ranks weekly XP and respects the hide-name setting', async () 
   await call('PUT', '/api/game/leaderboard/privacy', { hidden: true });
   const meCookie = cookie;
   cookie = '';
-  await call('POST', '/api/auth/register', { email: 'other@example.test', password: 'test-pass-123', display_name: 'คนอื่น', accept_terms: true });
+  await call('POST', '/api/auth/register', { email: 'other@example.test', password: 'test-pass-123', display_name: 'คนอื่น', accept_terms: true, consents: { personalization: true, ai_processing: true } });
   const seen = (await call('GET', '/api/game/leaderboard')).json.data;
   assert.match(seen.top[0].name, /ไม่ระบุชื่อ/, 'hidden users show anonymously to others');
   cookie = meCookie;

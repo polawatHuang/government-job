@@ -6,6 +6,7 @@ import { moderationMessages } from '../ai/prompts.js';
 import { parseJson } from '../lib/util.js';
 import { notify } from './notify.js';
 import { awardBadge } from './gamification.js';
+import { hasConsent } from './consent.js';
 
 export const FEATURES = {
   search: 'ค้นหางาน / AI สรุปประกาศ',
@@ -34,10 +35,10 @@ const Moderation = z.object({
 });
 
 /** Returns { decision, flags, reason }. Falls back to human review if AI is unavailable. */
-export async function moderate(kind, text) {
+export async function moderate(kind, text, { allowAi = true } = {}) {
   const ruleFlags = detectPersonalData(text);
   let ai = null;
-  if (aiEnabled()) {
+  if (aiEnabled() && allowAi) {
     try { ai = await chatJson({ purpose: 'moderation', messages: moderationMessages({ kind, text: text.slice(0, 8000) }), schema: Moderation, maxTokens: 800 }); }
     catch (e) { ai = { decision: 'review', flags: [], reason: `ตรวจด้วย AI ไม่สำเร็จ: ${e.message}`.slice(0, 200) }; }
   }
@@ -54,7 +55,7 @@ export function storyText(s) {
 /** Run moderation on a story and set its status; notify the author. */
 export async function moderateStory(storyId) {
   const s = await db('stories').where({ id: storyId }).first();
-  const m = await moderate('story', storyText(s));
+  const m = await moderate('story', storyText(s), { allowAi: await hasConsent(s.user_id, 'ai_processing') });
   const status = m.decision === 'approve' ? 'published' : m.decision === 'reject' ? 'rejected' : 'pending';
   await db('stories').where({ id: storyId }).update({
     status, ai_flags: JSON.stringify(m.flags), moderation_note: m.reason.slice(0, 500), updated_at: now(),

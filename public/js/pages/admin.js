@@ -251,7 +251,7 @@ body.addEventListener('click', async (e) => {
     if (btn.hasAttribute('data-qedit')) {
       const items = (await api('/admin/questions', { query: { status: qStatus } })).items;
       const q = items.find((x) => String(x.id) === qid);
-      editForm.innerHTML = `<div style="display:flex;justify-content:space-between"><h2 style="margin:0">แก้ไขข้อสอบ #${q.id}</h2><button class="btn btn--ghost btn--sm btn--icon" value="cancel">✕</button></div>
+      editForm.innerHTML = `<div style="display:flex;justify-content:space-between"><h2 style="margin:0">แก้ไขข้อสอบ #${q.id}</h2><button class="btn btn--ghost btn--sm btn--icon" value="cancel" aria-label="ปิด">✕</button></div>
         <label class="field"><span>โจทย์</span><textarea class="input" rows="4" name="stem">${esc(q.stem)}</textarea></label>
         ${q.choices.map((ch, i) => `<label class="field"><span>ตัวเลือก ${KEYS[i]}</span><input class="input" name="c${i}" value="${esc(ch)}"></label>`).join('')}
         <div class="form-grid"><label class="field"><span>คำตอบที่ถูก</span><select class="select" name="answer">${KEYS.map((k, i) => `<option value="${i}" ${i === q.answer_index ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
@@ -269,6 +269,124 @@ body.addEventListener('click', async (e) => {
     }
   } catch (ex) { toast(ex.message, 'error'); btn.disabled = false; }
 });
+
+// ---------------- legal knowledge base ----------------
+async function renderLegal() {
+  const rows = await api('/admin/legal');
+  const card = (r) => `<article class="card" data-legal="${r.id}">
+    <div class="chips"><span class="chip chip--${r.status === 'approved' ? 'ok' : 'warn'}">${r.status === 'approved' ? '✓ ตรวจแล้ว' : 'ร่าง รอตรวจ'}</span><span class="chip">${esc(r.law_name)}${r.section ? ` ${esc(r.section)}` : ''}</span></div>
+    <h3>${esc(r.title)}</h3><p style="white-space:pre-line">${esc(r.content)}</p>
+    <p class="small muted">คำสำคัญ: ${esc(r.keywords || '-')}${r.source_url ? ` · <a href="${esc(r.source_url)}" target="_blank" rel="noopener">ที่มา ↗</a>` : ''}</p>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">${r.status !== 'approved' ? '<button class="btn btn--primary btn--sm" data-lapprove>✓ อนุมัติ (ตรวจกับตัวบทแล้ว)</button>' : ''}
+      <button class="btn btn--ghost btn--sm" data-ledit>แก้ไข</button><button class="btn btn--danger btn--sm" data-ldel>ลบ</button></div></article>`;
+  body.innerHTML = `<div class="status-banner glass">📚 ครูติว AI และตัวสร้างข้อสอบจะอ้างเลขมาตราได้เฉพาะจากรายการที่ <strong>อนุมัติแล้ว</strong> ตรวจทุกรายการกับตัวบทจริงก่อนอนุมัติ (เช่น จากราชกิจจานุเบกษา หรือ krisdika.go.th)</div>
+    <div class="dash-grid">
+      <form class="card" id="legal-form"><h2>เพิ่มรายการเอง</h2>
+        <div class="form-grid"><label class="field"><span>ชื่อกฎหมาย</span><input class="input" name="law_name" required></label><label class="field"><span>มาตรา</span><input class="input" name="section" placeholder="เช่น มาตรา 5"></label></div>
+        <label class="field"><span>หัวข้อ</span><input class="input" name="title" required></label>
+        <label class="field"><span>ใจความ</span><textarea class="input" name="content" rows="4" required></textarea></label>
+        <label class="field"><span>คำสำคัญ (คั่นด้วย ,)</span><input class="input" name="keywords" placeholder="ละเมิด, เจ้าหน้าที่, ความรับผิด"></label>
+        <label class="field"><span>ลิงก์ที่มา</span><input class="input" name="source_url" type="url"></label>
+        <button class="btn btn--primary btn--sm">บันทึกเป็นร่าง</button></form>
+      <form class="card" id="legal-draft"><h2><span class="ai-badge">✦</span> ให้ AI ช่วยร่างจากตัวบท</h2>
+        <p class="small muted">วางตัวบทกฎหมาย AI จะสรุปเป็นรายการให้ (บันทึกเป็นร่าง ต้องตรวจก่อนอนุมัติ)</p>
+        <label class="field"><span>ชื่อกฎหมาย</span><input class="input" name="law_name" required></label>
+        <label class="field"><span>ตัวบท</span><textarea class="input" name="text" rows="7" required></textarea></label>
+        <label class="field"><span>ลิงก์ที่มา</span><input class="input" name="source_url" type="url"></label>
+        <button class="btn btn--primary btn--sm" id="legal-draft-btn">✦ ร่างด้วย AI</button></form>
+    </div>
+    <div style="display:grid;gap:12px;margin-top:16px">${rows.map(card).join('') || '<div class="empty card"><p class="muted">ยังไม่มีรายการ</p></div>'}</div>`;
+  const formBody = (f) => Object.fromEntries([...new FormData(f)].map(([k, v]) => [k, String(v).trim() || null]));
+  $('#legal-form').addEventListener('submit', async (e) => { e.preventDefault(); try { await api('/admin/legal', { method: 'POST', body: formBody(e.target) }); toast('บันทึกร่างแล้ว'); renderLegal(); } catch (ex) { toast(ex.message, 'error'); } });
+  $('#legal-draft').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('#legal-draft-btn');
+    btn.disabled = true; btn.textContent = 'AI กำลังสรุป…';
+    try { await api('/admin/legal/draft', { method: 'POST', body: formBody(e.target) }); toast('ได้ร่างแล้ว ตรวจและอนุมัติด้านล่าง'); renderLegal(); }
+    catch (ex) { toast(ex.message, 'error'); btn.disabled = false; btn.textContent = '✦ ร่างด้วย AI'; }
+  });
+  body.querySelectorAll('[data-legal]').forEach((el) => {
+    const id = el.dataset.legal;
+    const r = rows.find((x) => String(x.id) === id);
+    el.querySelector('[data-lapprove]')?.addEventListener('click', async () => { await api(`/admin/legal/${id}`, { method: 'PUT', body: { status: 'approved' } }); renderLegal(); });
+    el.querySelector('[data-ldel]').addEventListener('click', async () => { if (confirm('ลบรายการนี้?')) { await api(`/admin/legal/${id}`, { method: 'DELETE' }); renderLegal(); } });
+    el.querySelector('[data-ledit]').addEventListener('click', () => {
+      editForm.innerHTML = `<div style="display:flex;justify-content:space-between"><h2 style="margin:0">แก้ไขรายการ</h2><button class="btn btn--ghost btn--sm btn--icon" value="cancel" aria-label="ปิด">✕</button></div>
+        ${['law_name', 'section', 'title', 'keywords', 'source_url'].map((k) => `<label class="field"><span>${k}</span><input class="input" name="${k}" value="${esc(r[k] || '')}"></label>`).join('')}
+        <label class="field"><span>content</span><textarea class="input" name="content" rows="6">${esc(r.content)}</textarea></label>
+        <p class="small muted">แก้ไขแล้วสถานะจะกลับเป็น "ร่าง" เพื่อให้ตรวจอีกครั้ง</p>
+        <button type="button" class="btn btn--primary btn--sm" id="legal-save">บันทึก</button>`;
+      modal.showModal();
+      $('#legal-save').addEventListener('click', async () => {
+        try { await api(`/admin/legal/${id}`, { method: 'PUT', body: formBody(editForm) }); modal.close(); renderLegal(); } catch (ex) { toast(ex.message, 'error'); }
+      });
+    });
+  });
+}
+
+// ---------------- service settings (API keys) ----------------
+const SOURCE = { db: ['ตั้งจากหน้านี้', 'ok'], env: ['จากไฟล์ .env', 'info'], unset: ['ยังไม่ได้ตั้ง', 'muted'] };
+function settingsField(f) {
+  const [label, tone] = SOURCE[f.source];
+  const input = f.options
+    ? `<select class="select" name="${f.key}"><option value="">(ค่าเริ่มต้น)</option>${f.options.map((o) => `<option ${o === f.value ? 'selected' : ''}>${o}</option>`).join('')}</select>`
+    : `<input class="input" name="${f.key}" type="${f.secret ? 'password' : f.type === 'number' ? 'text' : 'text'}" inputmode="${f.type === 'number' ? 'numeric' : 'text'}"
+        autocomplete="off" spellcheck="false" value="${f.secret ? '' : esc(f.value)}" placeholder="${f.secret ? (f.set ? `ตั้งไว้แล้ว ${f.preview} · พิมพ์เพื่อเปลี่ยน` : 'วางค่าที่นี่') : esc(f.placeholder || '')}">`;
+  return `<label class="field"><span style="display:flex;justify-content:space-between;gap:8px">${esc(f.label)} <span class="chip chip--${tone}" style="font-size:.7rem">${label}</span></span>${input}
+    ${f.source === 'db' ? `<button type="button" class="small" data-clear="${f.key}" style="justify-self:start;background:none;border:0;color:var(--muted);cursor:pointer;padding:0">↺ ล้างค่าที่ตั้งไว้ ใช้ค่าจาก .env แทน</button>` : ''}</label>`;
+}
+async function renderSettings() {
+  const groups = await api('/admin/settings');
+  const tests = new Set(['minimax', 'slip2go', 'email', 'push', 'line_oa', 'line_login']);
+  body.innerHTML = `<div class="status-banner glass">🔒 ค่าลับเก็บแบบเข้ารหัสในฐานข้อมูล และจะไม่แสดงกลับมาเต็มๆ ค่าที่ตั้งในหน้านี้ใช้แทนค่าใน .env ทันทีโดยไม่ต้องรีสตาร์ท ทุกการแก้ไขถูกบันทึกในประวัติ (ไม่บันทึกตัวค่า)</div>
+    <div class="dash-grid">${groups.map((g) => `<form class="card settings-group" data-group="${g.group}">
+      <div class="section__head" style="margin-bottom:8px"><h2 style="margin:0">${g.icon} ${esc(g.title)}</h2>
+        ${tests.has(g.group) ? `<button type="button" class="btn btn--ghost btn--sm" data-test="${g.group}">ทดสอบการเชื่อมต่อ</button>` : ''}</div>
+      <p class="small" data-result="${g.group}" style="min-height:1.2em;margin:0 0 8px"></p>
+      ${g.fields.map(settingsField).join('')}
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn--primary btn--sm">บันทึก</button>
+        ${g.group === 'push' ? '<button type="button" class="btn btn--ghost btn--sm" id="gen-vapid">✨ สร้างคีย์ใหม่</button>' : ''}
+      </div></form>`).join('')}</div>`;
+
+  body.querySelectorAll('.settings-group').forEach((form) => {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const changes = {};
+      const group = groups.find((x) => x.group === form.dataset.group);
+      for (const f of group.fields) {
+        const v = form.elements[f.key].value.trim();
+        if (f.secret ? v !== '' : v !== (f.value || '')) changes[f.key] = v;
+      }
+      if (!Object.keys(changes).length) { toast('ไม่มีอะไรเปลี่ยน'); return; }
+      try { await api('/admin/settings', { method: 'PUT', body: { changes } }); toast(`บันทึก ${group.title} แล้ว ✅`); renderSettings(); }
+      catch (ex) { toast(ex.message, 'error'); }
+    });
+  });
+  body.querySelectorAll('[data-clear]').forEach((b) => b.addEventListener('click', async () => {
+    if (!confirm('ล้างค่าที่ตั้งไว้ในหน้านี้ แล้วกลับไปใช้ค่าจาก .env?')) return;
+    await api('/admin/settings', { method: 'PUT', body: { changes: { [b.dataset.clear]: null } } });
+    renderSettings();
+  }));
+  body.querySelectorAll('[data-test]').forEach((b) => b.addEventListener('click', async () => {
+    const out = body.querySelector(`[data-result="${b.dataset.test}"]`);
+    b.disabled = true;
+    out.textContent = 'กำลังทดสอบ…';
+    out.style.color = 'var(--muted)';
+    try {
+      const r = await api(`/admin/settings/test/${b.dataset.test}`, { method: 'POST' });
+      out.textContent = `${r.ok ? '✅' : '⚠️'} ${r.message}`;
+      out.style.color = r.ok ? 'var(--ok)' : 'var(--warn)';
+    } catch (ex) { out.textContent = `⚠️ ${ex.message}`; out.style.color = 'var(--warn)'; }
+    b.disabled = false;
+  }));
+  $('#gen-vapid')?.addEventListener('click', async () => {
+    if (!confirm('สร้างคีย์ Web Push ใหม่? เครื่องที่เคยเปิดแจ้งเตือนไว้จะต้องกดเปิดใหม่')) return;
+    await api('/admin/settings/vapid', { method: 'POST' });
+    toast('สร้างคีย์ใหม่แล้ว');
+    renderSettings();
+  });
+}
 
 // ---------------- community ----------------
 let cTab = 'pending';
@@ -361,6 +479,8 @@ async function render() {
     else if (tab === 'questions') await renderQuestions();
     else if (tab === 'payments') await renderPayments();
     else if (tab === 'community') await renderCommunity();
+    else if (tab === 'settings') await renderSettings();
+    else if (tab === 'legal') await renderLegal();
     else { await renderPostings(tab); loadOverview(); }
   } catch (e) { body.innerHTML = `<div class="card">${esc(e.message)}</div>`; }
 }

@@ -38,6 +38,12 @@
       <label class="field" data-show="login register"><span>รหัสผ่าน</span><input class="input" name="password" type="password" minlength="8" autocomplete="current-password"></label>
       <p class="small" data-show="login" style="text-align:right;margin:-6px 0 12px"><a href="#" id="to-forgot">ลืมรหัสผ่าน?</a></p>
       <label class="check hidden" data-show="register line"><input type="checkbox" name="accept_terms"><span>ฉันยอมรับ<a href="/terms.html" target="_blank">เงื่อนไขการใช้งาน</a>และ<a href="/privacy.html" target="_blank">นโยบายความเป็นส่วนตัว</a> และยินยอมให้ใช้ข้อมูลโปรไฟล์เพื่อแนะนำงานที่เหมาะสม</span></label>
+      <fieldset class="consent-box hidden" data-show="register line">
+        <legend>เลือกได้ตามสบายใจ เปลี่ยนภายหลังได้ที่หน้า "ของฉัน" ✨</legend>
+        <label class="switch"><span><strong>✦ ใช้ฟีเจอร์ AI</strong><small>ส่งคำถามไปประมวลผลกับ AI (MiniMax) ต่างประเทศ ไม่แนบชื่อ/อีเมล</small></span><input type="checkbox" name="c_ai_processing"></label>
+        <label class="switch"><span><strong>🎯 แนะนำแบบเฉพาะตัว</strong><small>ใช้โปรไฟล์และผลสอบเพื่อแนะนำงานและปรับภารกิจให้คุณ</small></span><input type="checkbox" name="c_personalization"></label>
+        <label class="switch"><span><strong>📣 ข่าวสารและโปรโมชัน</strong><small>รับเคล็ดลับและข้อเสนอพิเศษ</small></span><input type="checkbox" name="c_marketing"></label>
+      </fieldset>
       <p class="form-error" id="auth-error" role="alert"></p>
       <button class="btn btn--primary btn--block btn--glow" id="auth-submit">เข้าสู่ระบบ</button>
       <p class="small hidden" data-show="forgot line" style="text-align:center;margin-top:12px"><a href="/auth.html">← กลับไปหน้าเข้าสู่ระบบ</a></p>

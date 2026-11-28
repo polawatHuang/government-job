@@ -98,6 +98,12 @@ async function send(text) {
         if (ev.delta) { full += ev.delta; reply.innerHTML = md(full); log.scrollTop = log.scrollHeight; }
         if (ev.error) throw new Error(ev.error);
         if (ev.done) celebrate(ev.game);
+        if (ev.refs?.length) {
+          const refsEl = document.createElement('div');
+          refsEl.className = 'chips tutor-refs';
+          refsEl.innerHTML = `<span class="small muted">📚 อ้างอิงที่ตรวจแล้ว:</span>${ev.refs.map((x) => (x.url ? `<a class="chip chip--ok" href="${esc(x.url)}" target="_blank" rel="noopener" title="${esc(x.title)}">${esc(x.label)}</a>` : `<span class="chip chip--ok" title="${esc(x.title)}">${esc(x.label)}</span>`)).join('')}`;
+          reply.after(refsEl);
+        }
       }
     }
     reply.classList.remove('cursor');

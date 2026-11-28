@@ -8,6 +8,7 @@ import { ah, ok, HttpError } from '../middleware/http.js';
 import { createSession, destroySession, requireUser } from '../middleware/auth.js';
 import { userTier } from '../services/plans.js';
 import { mailEnabled } from '../services/mailer.js';
+import { setConsents } from '../services/consent.js';
 import { sha256 } from '../lib/util.js';
 import {
   createLineUser, lineAuthorizeUrl, lineExchange, lineLoginEnabled, newPkce, promoteIfAdmin, resetPassword,
@@ -26,6 +27,7 @@ const Register = z.object({
   password: Password,
   display_name: z.string().trim().min(1).max(100),
   accept_terms: z.literal(true, { message: 'ต้องยอมรับเงื่อนไขและนโยบายความเป็นส่วนตัว' }),
+  consents: z.record(z.string(), z.boolean()).optional(),
 });
 const Login = z.object({ email: z.string().trim().toLowerCase().email(), password: z.string().min(1).max(200) });
 const hasPassword = (hash) => !String(hash).startsWith('!');
@@ -40,6 +42,7 @@ r.post('/register', authLimiter, ah(async (req, res) => {
   });
   const userId = typeof id === 'object' ? id.id : id;
   await db('audit_log').insert({ user_id: userId, action: 'register', meta: JSON.stringify({ consent: 'terms+privacy', at: new Date().toISOString() }) });
+  await setConsents(userId, body.consents, 'register');
   await createSession(res, userId);
   await sendVerification(userId).catch((e) => console.error('verification mail failed', e.message));
   ok(res, { id: userId, email: body.email, display_name: body.display_name, role, onboarded: false, email_verified: false }, 201);
@@ -122,8 +125,10 @@ r.post('/line/complete', authLimiter, ah(async (req, res) => {
     email: p.email ? z.string().optional() : z.string().trim().toLowerCase().email().max(191),
     display_name: z.string().trim().min(1).max(100).optional(),
     accept_terms: z.literal(true, { message: 'ต้องยอมรับเงื่อนไขและนโยบายความเป็นส่วนตัว' }),
+    consents: z.record(z.string(), z.boolean()).optional(),
   }).parse(req.body);
   const userId = await createLineUser(p, { email: body.email, displayName: body.display_name });
+  await setConsents(userId, body.consents, 'register');
   res.clearCookie('line_pending', { path: '/' });
   await createSession(res, userId);
   ok(res, { id: userId, onboarded: false }, 201);

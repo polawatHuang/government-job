@@ -2,13 +2,15 @@
 import nodemailer from 'nodemailer';
 import { config } from '../config.js';
 import { escapeHtml } from '../lib/util.js';
+import { onSettingsChange } from './settings.js';
 
 const env = (k, d = '') => process.env[k] ?? d;
 export const outbox = [];
 export const mailEnabled = () => env('MAIL_TRANSPORT') === 'memory' || Boolean(env('SMTP_HOST') && env('MAIL_FROM'));
 
 let transporter;
-function smtp() {
+onSettingsChange(() => { transporter = null; }); // SMTP settings may have changed
+export function smtp() {
   transporter ||= nodemailer.createTransport({
     host: env('SMTP_HOST'), port: Number(env('SMTP_PORT', 465)), secure: Number(env('SMTP_PORT', 465)) === 465,
     auth: env('SMTP_USER') ? { user: env('SMTP_USER'), pass: env('SMTP_PASS') } : undefined,

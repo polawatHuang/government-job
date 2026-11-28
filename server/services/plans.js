@@ -1,6 +1,10 @@
 // Tier definitions and daily quotas. Prices come from .env so they can change without a deploy.
 import { db, now } from '../db.js';
 import { todayBangkok } from '../lib/util.js';
+import { assertConsent } from './consent.js';
+
+/** Features that send the user's own input to the AI provider. */
+export const AI_FEATURES = new Set(['ask_posting', 'ai_eligibility', 'explain', 'tutor_message', 'smart_search', 'study_plan', 'story_polish', 'chatbot']);
 
 const num = (k, d) => (process.env[k] ? Number(process.env[k]) : d);
 
@@ -8,11 +12,11 @@ const num = (k, d) => (process.env[k] ? Number(process.env[k]) : d);
 export const TIERS = {
   free: {
     name: 'Free',
-    limits: { ask_posting: 5, ai_eligibility: 3, explain: 5, tutor_message: 10, mock_exam: 1, category_quiz: 5, smart_search: 10, study_plan: 1, story_polish: 3 },
+    limits: { ask_posting: 5, ai_eligibility: 3, explain: 5, tutor_message: 10, mock_exam: 1, category_quiz: 5, smart_search: 10, study_plan: 1, story_polish: 3, chatbot: 20 },
   },
   pro: {
     name: 'Pro',
-    limits: { ask_posting: 50, ai_eligibility: 30, explain: 100, tutor_message: 150, mock_exam: null, category_quiz: null, smart_search: 100, study_plan: 5, story_polish: 30 },
+    limits: { ask_posting: 50, ai_eligibility: 30, explain: 100, tutor_message: 150, mock_exam: null, category_quiz: null, smart_search: 100, study_plan: 5, story_polish: 30, chatbot: 200 },
   },
 };
 
@@ -26,6 +30,7 @@ export const FEATURE_LABELS = {
   smart_search: 'ค้นหางานด้วย AI',
   study_plan: 'AI จัดแผนอ่านหนังสือ',
   story_polish: 'AI ช่วยเกลาเรื่องเล่า',
+  chatbot: 'ถาม น้องติด (AI ผู้ช่วย)',
 };
 
 /** Purchasable plans (all grant the "pro" tier for N days). */
@@ -52,6 +57,7 @@ export async function usageToday(userId) {
 
 /** Throws 402 when the user's tier quota for `feature` is used up today; otherwise counts one use. */
 export async function consumeQuota(userId, feature) {
+  if (AI_FEATURES.has(feature)) await assertConsent(userId, 'ai_processing');
   const tier = await userTier(userId);
   const limit = TIERS[tier].limits[feature];
   const day = todayBangkok();

@@ -81,9 +81,12 @@ function drawQuestion() {
   $('#qcard').scrollIntoView({ block: 'nearest' });
 }
 
+const PRAISE = ['🎉 ถูกต้อง!', '🔥 แม่นมาก!', '✨ สุดยอด!', '💯 เป๊ะเลย!', '🚀 เก่งจริง!', '🥳 ใช่เลย!', '🎯 ตรงเป้า!'];
+const COMFORT = ['😅 ยังไม่ถูก', '🌱 เกือบแล้ว', '💪 ไม่เป็นไรนะ', '🤔 ข้อนี้หลอกนิดนึง'];
+const pick = (arr, seed) => arr[Math.abs(seed) % arr.length];
 function feedbackHtml(q) {
   return `<div class="feedback ${q.is_correct ? 'feedback--ok' : 'feedback--bad'}">
-    <h3>${q.is_correct ? '🎉 ถูกต้อง!' : `😅 ยังไม่ถูก คำตอบคือ ${KEYS[q.correct]}`}</h3>
+    <h3>${q.is_correct ? pick(PRAISE, q.id) : `${pick(COMFORT, q.id)} คำตอบคือ ${KEYS[q.correct]}`}</h3>
     <div class="prose md" id="expl">${q.explanation ? md(q.explanation) : '<p class="muted">ข้อนี้ยังไม่มีเฉลย ลองให้ AI อธิบาย</p>'}</div>
     <div class="feedback__actions">
       <button class="btn btn--ghost btn--sm" data-explain="${q.id}"><span class="ai-badge">✦</span> อธิบายแบบง่ายกว่านี้</button>

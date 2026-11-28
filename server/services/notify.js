@@ -5,6 +5,7 @@ import { config } from '../config.js';
 import { escapeHtml, parseJson, sha256 } from '../lib/util.js';
 import { lineEnabled, pushText } from './line.js';
 import { mailEnabled, sendMail } from './mailer.js';
+import { onSettingsChange } from './settings.js';
 
 const env = (k, d = '') => process.env[k] ?? d;
 
@@ -21,6 +22,7 @@ export const pushEnabled = () => Boolean(env('VAPID_PUBLIC_KEY') && env('VAPID_P
 export const emailEnabled = mailEnabled;
 
 let vapidSet = false;
+onSettingsChange(() => { vapidSet = false; });
 function ensureVapid() {
   if (!vapidSet) { webpush.setVapidDetails(env('VAPID_SUBJECT', `mailto:${env('MAIL_FROM', 'admin@example.com')}`), env('VAPID_PUBLIC_KEY'), env('VAPID_PRIVATE_KEY')); vapidSet = true; }
 }

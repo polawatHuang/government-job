@@ -73,8 +73,32 @@ export function storyCard(s) {
     ${img ? `<div class="story-card__img" style="aspect-ratio:${img.width}/${img.height}"><img src="${img.url}" alt="" loading="lazy"></div>` : '<div class="story-card__img story-card__img--empty">🎉</div>'}
     <div class="story-card__body">
       <div class="chips">${s.verified ? '<span class="chip chip--ok">✓ ยืนยันแล้ว</span>' : ''}<span class="chip">${esc(s.agency)}</span></div>
-      <h3>${esc(s.title)}</h3>
+      <h2 class="story-card__title">${esc(s.title)}</h2>
       <p class="muted small">${esc(s.position)}${s.prep_months ? ` · เตรียมตัว ${s.prep_months} เดือน` : ''}</p>
       <div class="story-card__foot"><span class="small">โดย ${esc(s.author)}</span><span class="small">💜 ${s.cheers}</span></div>
     </div></a>`;
+}
+
+// Original encouragement lines, one per day (same for everyone that day).
+const CHEERS = [
+  'ทุกข้อที่ฝึกวันนี้ คือคะแนนที่เพิ่มขึ้นในวันสอบ 💪',
+  'ไม่ต้องเก่งที่สุด แค่เก่งกว่าเมื่อวาน ก็พอแล้ว 🌱',
+  'ข้อที่ผิดวันนี้ คือข้อที่จะไม่ผิดอีกในวันจริง ✨',
+  'วันละ 10 ข้อ 30 วันก็ 300 ข้อแล้วนะ 🔥',
+  'เหนื่อยได้ พักได้ แต่อย่าเพิ่งเลิกนะ 🫶',
+  'ตำแหน่งในฝันกำลังรอคนที่เตรียมตัวพร้อม และนั่นคือคุณ 🎯',
+  'ความสม่ำเสมอชนะพรสวรรค์เสมอ ค่อยๆ ไปด้วยกัน 🐢',
+  'อ่านไม่เข้าใจไม่เป็นไร ถามครูติวได้ตลอด 🤖',
+  'วันนี้ทำภารกิจครบ พรุ่งนี้ใจฟู ☀️',
+  'คนที่สอบติด ก็เคยเริ่มจากข้อแรกเหมือนกัน 🚀',
+  'ใจเย็นๆ อ่านโจทย์ให้จบ คำตอบมักซ่อนอยู่ในนั้น 🔍',
+  'ทบทวนข้อผิด 5 นาที คุ้มกว่าอ่านใหม่ 1 ชั่วโมง ⏱️',
+  'เชื่อในตัวเองนะ น้องติดเชื่อในคุณ 💜',
+  'ก้าวเล็กๆ ทุกวัน พาไปถึงเป้าหมายใหญ่ได้จริง 🏔️',
+];
+export function dailyCheer() {
+  const d = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
+  let h = 0;
+  for (const c of d) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return CHEERS[h % CHEERS.length];
 }

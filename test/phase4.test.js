@@ -79,7 +79,7 @@ before(async () => {
   server = createApp().listen(0);
   base = `http://127.0.0.1:${server.address().port}`;
   for (const [who, email] of [['author', 'author@example.test'], ['reader', 'reader@example.test'], ['admin', 'admin@example.test'], ['r2', 'r2@example.test'], ['r3', 'r3@example.test']]) {
-    await call(who, 'POST', '/api/auth/register', { email, password: 'test-pass-123', display_name: who, accept_terms: true });
+    await call(who, 'POST', '/api/auth/register', { email, password: 'test-pass-123', display_name: who, accept_terms: true, consents: { personalization: true, ai_processing: true } });
   }
 });
 

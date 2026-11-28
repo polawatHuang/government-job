@@ -9,6 +9,8 @@ import { serializeQuestion } from '../services/questions.js';
 import { weakAreas } from '../services/exams.js';
 import { consumeQuota, refundQuota } from '../services/plans.js';
 import { recordEvent } from '../services/gamification.js';
+import { findRefs, refLabel, refsPrompt } from '../services/legal.js';
+import { hasConsent } from '../services/consent.js';
 
 const r = Router();
 r.use(requireUser);
@@ -59,12 +61,15 @@ r.post('/conversations/:id/messages', ah(async (req, res) => {
 
   await db('tutor_messages').insert({ conversation_id: c.id, role: 'user', content, created_at: now() });
   const history = (await db('tutor_messages').where({ conversation_id: c.id }).orderBy('id', 'desc').limit(HISTORY).select('role', 'content')).reverse();
+  const personal = await hasConsent(req.user.id, 'personalization');
   const [profile, weak, qrow] = await Promise.all([
-    db('user_profiles').where({ user_id: req.user.id }).first(),
-    weakAreas(req.user.id),
+    personal ? db('user_profiles').where({ user_id: req.user.id }).first() : null,
+    personal ? weakAreas(req.user.id) : [],
     c.question_id ? db('questions').where({ id: c.question_id }).first() : null,
   ]);
+  const refs = await findRefs(`${content}\n${qrow?.stem || ''}`);
   const system = tutorSystemPrompt({
+    refs: refsPrompt(refs),
     name: req.user.display_name,
     goal: [profile?.goal_position, profile?.goal_agency].filter(Boolean).join(' · '),
     weakAreas: weak,
@@ -75,6 +80,7 @@ r.post('/conversations/:id/messages', ah(async (req, res) => {
   const send = (obj) => res.write(`data: ${JSON.stringify(obj)}\n\n`);
   const abort = new AbortController();
   res.on('close', () => abort.abort());
+  if (refs.length) send({ refs: refs.map((r) => ({ label: refLabel(r), title: r.title, url: r.source_url })) });
   try {
     const full = await chatStream({ purpose: 'tutor', messages: [{ role: 'system', content: system }, ...history], maxTokens: 1500, onDelta: (t) => send({ delta: t }), signal: abort.signal });
     await db('tutor_messages').insert({ conversation_id: c.id, role: 'assistant', content: full || '…', created_at: now() });

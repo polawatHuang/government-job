@@ -5,7 +5,7 @@ import { config } from '../config.js';
 import { randomToken } from '../lib/util.js';
 
 export const MAX_IMAGE_BYTES = 2.5 * 1024 * 1024;
-const DIRS = { stories: 'stories', proofs: 'proofs' };
+const DIRS = { stories: 'stories', proofs: 'proofs', pdf: 'pdf' };
 
 /**
  * Remove APP1..APP15 segments (EXIF incl. GPS, XMP, IPTC, ICC) and comments from a JPEG.
@@ -67,4 +67,18 @@ export async function readImage(kind, file) {
 export async function deleteImage(kind, file) {
   if (!file || !safeName(file)) return;
   try { await unlink(path.join(config.storageDir, DIRS[kind], file)); } catch { /* already gone */ }
+}
+
+/** Keep a copy of a notice PDF (served to the in-page viewer). */
+export async function savePdf(buffer) {
+  if (buffer.subarray(0, 5).toString() !== '%PDF-') throw new Error('ไม่ใช่ไฟล์ PDF');
+  const dir = path.join(config.storageDir, DIRS.pdf);
+  await mkdir(dir, { recursive: true });
+  const file = `${randomToken(18)}.pdf`;
+  await writeFile(path.join(dir, file), buffer);
+  return file;
+}
+export async function readPdf(file) {
+  if (!/^[A-Za-z0-9_-]+\.pdf$/.test(String(file))) return null;
+  try { return await readFile(path.join(config.storageDir, DIRS.pdf, file)); } catch { return null; }
 }

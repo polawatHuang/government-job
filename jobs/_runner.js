@@ -1,7 +1,9 @@
 // Shared wrapper for cron scripts: DB lock (no overlapping runs), cron_runs logging, clean exit.
 import { db, now } from '../server/db.js';
+import { loadSettings } from '../server/services/settings.js';
 
 export async function runJob(name, fn, { lockMinutes = 30 } = {}) {
+  await loadSettings({ force: true }); // API keys saved from the admin page
   const until = new Date(Date.now() + lockMinutes * 60000).toISOString().slice(0, 19).replace('T', ' ');
   const current = now();
   let locked = false;

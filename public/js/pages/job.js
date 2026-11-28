@@ -164,6 +164,12 @@ askForm.addEventListener('submit', (e) => {
 });
 $$('[data-ask-suggest] .chip').forEach((c) => c.addEventListener('click', () => ask(c.textContent)));
 
+// ---------- in-page PDF viewer ----------
+document.querySelector('[data-action="view-pdf"]')?.addEventListener('click', async () => {
+  const { openPdf } = await import('../pdfviewer.js');
+  openPdf(`/api/jobs/${job.id}/pdf`, { title: job.title, sourceUrl: document.querySelector('.doc-link')?.href });
+});
+
 // ---------- share & calendar ----------
 $('[data-action="share"]')?.addEventListener('click', async () => {
   const data = { title: document.title, url: location.href };

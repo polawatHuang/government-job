@@ -70,7 +70,7 @@ after(async () => { globalThis.fetch = realFetch; server?.close(); await db.dest
 
 test('register sends a verification email; the link verifies; unverified users cannot post stories', async () => {
   const b = new Browser();
-  const r = await b.req('POST', '/api/auth/register', { email: 'a@example.test', password: 'pass-12345', display_name: 'เอ', accept_terms: true });
+  const r = await b.req('POST', '/api/auth/register', { email: 'a@example.test', password: 'pass-12345', display_name: 'เอ', accept_terms: true, consents: { personalization: true, ai_processing: true } });
   assert.equal(r.status, 201);
   assert.equal((await b.req('GET', '/api/auth/me')).json.data.email_verified, false);
   const blocked = await b.req('POST', '/api/stories', { agency: 'กรมทดสอบ', position: 'นักวิชาการ', title: 'เรื่องทดสอบ', body: 'ก'.repeat(60), consent: true });
@@ -87,7 +87,7 @@ test('register sends a verification email; the link verifies; unverified users c
 
 test('ADMIN_EMAILS grants admin only after the email is verified', async () => {
   const b = new Browser();
-  const r = await b.req('POST', '/api/auth/register', { email: 'boss@example.test', password: 'pass-12345', display_name: 'บอส', accept_terms: true });
+  const r = await b.req('POST', '/api/auth/register', { email: 'boss@example.test', password: 'pass-12345', display_name: 'บอส', accept_terms: true, consents: { personalization: true, ai_processing: true } });
   assert.equal(r.json.data.role, 'user');
   assert.equal((await b.req('GET', '/api/admin/overview')).status, 403);
   await b.req('GET', lastMailLink('boss@example.test'));
@@ -146,8 +146,8 @@ test('LINE Login without email: asks for email, creates an unverified account, l
   assert.equal(cb.location, '/auth.html?mode=line&next=%2Fexam.html');
   const pending = (await b.req('GET', '/api/auth/line/pending')).json.data;
   assert.deepEqual(pending, { name: 'สมใจ', needs_email: true });
-  assert.equal((await b.req('POST', '/api/auth/line/complete', { email: 'a@example.test', accept_terms: true })).status, 409, 'cannot take over an existing email');
-  const done = await b.req('POST', '/api/auth/line/complete', { email: 'line@example.test', accept_terms: true });
+  assert.equal((await b.req('POST', '/api/auth/line/complete', { email: 'a@example.test', accept_terms: true, consents: { personalization: true, ai_processing: true } })).status, 409, 'cannot take over an existing email');
+  const done = await b.req('POST', '/api/auth/line/complete', { email: 'line@example.test', accept_terms: true, consents: { personalization: true, ai_processing: true } });
   assert.equal(done.status, 201);
   const me = (await b.req('GET', '/api/auth/me')).json.data;
   assert.equal(me.email, 'line@example.test');

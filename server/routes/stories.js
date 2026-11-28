@@ -12,6 +12,7 @@ import { notify } from '../services/notify.js';
 import { generateStudyPlan } from '../services/readiness.js';
 import { chat } from '../ai/minimax.js';
 import { needsVerifiedEmail } from '../services/accounts.js';
+import { hasConsent } from '../services/consent.js';
 
 async function requireVerified(userId) {
   const u = await db('users').where({ id: userId }).first('email_verified_at');
@@ -151,7 +152,7 @@ r.post('/:id/comments', requireUser, writeLimiter, ah(async (req, res) => {
   await requireVerified(req.user.id);
   const s = await db('stories').where({ id: Number(req.params.id), status: 'published' }).first();
   if (!s) throw new HttpError(404, 'ไม่พบเรื่องเล่า');
-  const m = await moderate('comment', body);
+  const m = await moderate('comment', body, { allowAi: await hasConsent(req.user.id, 'ai_processing') });
   if (m.decision === 'reject') throw new HttpError(400, `คอมเมนต์นี้ไม่ผ่านแนวทางชุมชน: ${m.reason}`, 'moderation_rejected');
   const status = m.decision === 'approve' ? 'published' : 'pending';
   const [id] = await db('comments').insert({ story_id: s.id, user_id: req.user.id, body, status, created_at: now() });

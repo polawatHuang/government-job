@@ -11,6 +11,8 @@ import { aiEnabled, cached, chat, chatJson } from '../ai/minimax.js';
 import { PROMPT_VERSION, askPostingMessages, eligibilityMessages, smartSearchMessages } from '../ai/prompts.js';
 import { JOB_TYPES } from '../services/postings.js';
 import { todayBangkok } from '../lib/util.js';
+import { readPdf, savePdf } from '../services/media.js';
+import { politeFetch } from '../services/fetcher.js';
 import { sha256 } from '../lib/util.js';
 import { withQuota } from '../services/plans.js';
 
@@ -71,6 +73,26 @@ r.get('/:id', ah(async (req, res) => {
   const p = await getPublishedPosting(req.params.id);
   if (!p) throw new HttpError(404, 'ไม่พบประกาศ', 'not_found');
   ok(res, p);
+}));
+
+/** The notice PDF for the in-page viewer: cached copy, or fetched once (robots-respecting) and cached. */
+r.get('/:id/pdf', ah(async (req, res) => {
+  const p = await db('job_postings').where({ id: Number(req.params.id), status: 'published' }).first('id', 'pdf_file', 'pdf_url');
+  if (!p) throw new HttpError(404, 'ไม่พบประกาศ', 'not_found');
+  let buf = p.pdf_file ? await readPdf(p.pdf_file) : null;
+  if (!buf && p.pdf_url) {
+    try {
+      const f = await politeFetch(p.pdf_url, { accept: 'application/pdf' });
+      if (f.buffer.subarray(0, 5).toString() === '%PDF-') {
+        buf = f.buffer;
+        const file = await savePdf(buf);
+        await db('job_postings').where({ id: p.id }).update({ pdf_file: file });
+      }
+    } catch (e) { console.error('pdf fetch', p.id, e.message); }
+  }
+  if (!buf) throw new HttpError(404, 'ไม่มีไฟล์ PDF ของประกาศนี้', 'no_pdf');
+  res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="notice-${p.id}.pdf"`, 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' });
+  res.send(buf);
 }));
 
 r.get('/:id/eligibility', requireUser, ah(async (req, res) => {

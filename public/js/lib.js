@@ -120,7 +120,7 @@ export function jobCard(p, { distance = false } = {}) {
       <div class="job-card__deadline ${tone === 'ok' ? '' : `is-${tone}`}"><strong>${big}</strong><small>${small}</small></div>
     </div>
     <div class="job-card__meta">
-      ${p.province_name ? `<span>📍 ${esc(p.province_name)}${distance && p.distance_km != null ? ` · ${p.distance_km} กม.` : ''}</span>` : ''}
+      ${p.province_name ? `<span>📍 ${p.district ? `${p.province_name === 'กรุงเทพมหานคร' ? 'เขต' : 'อ.'}${esc(p.district)} ` : ''}${esc(p.province_name)}${distance && p.distance_km != null ? ` · ${p.distance_km} กม.` : ''}</span>` : ''}
       ${salary ? `<span>💰 ${salary}</span>` : ''}
       ${p.vacancies ? `<span>👥 ${p.vacancies} อัตรา</span>` : ''}
       ${p.apply_end ? `<span>🗓 ถึง ${thDate(p.apply_end, { short: true })}</span>` : ''}
@@ -129,6 +129,7 @@ export function jobCard(p, { distance = false } = {}) {
       <span class="chip">${esc(p.job_type_label)}</span>
       ${p.kor_required === true ? '<span class="chip chip--info">ต้องมีภาค ก.</span>' : p.kor_required === false ? '<span class="chip chip--ok">ไม่ต้องมีภาค ก.</span>' : ''}
       ${p.eligibility === 'eligible' ? '<span class="chip chip--ai">✦ ตรงกับคุณ</span>' : ''}
+      ${distance && p.distance_km != null && p.distance_km < 15 ? '<span class="chip chip--ok">🚲 ใกล้มาก!</span>' : ''}
     </div>
     <div class="job-card__bar" aria-hidden="true"><i style="width:${used}%"></i></div>
   </a>`;
@@ -158,7 +159,9 @@ export function loadCss(href) {
 
 /** Tiny, safe markdown for AI replies: escapes HTML first, then **bold**, *italic*, `code`, lists, paragraphs. */
 export function md(text) {
-  const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/(^|[^*])\*(?!\s)(.+?)\*(?!\*)/g, '$1<em>$2</em>').replace(/`([^`]+)`/g, '<code>$1</code>');
+  // Links: only site paths (/...) and https URLs are turned into anchors.
+  const links = (h) => h.replace(/\[([^\]]{1,80})\]\((\/[^)\s]*|https:\/\/[^)\s]+)\)/g, (_, t, u) => `<a href="${u}"${u.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${t}</a>`);
+  const inline = (s) => links(esc(s)).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/(^|[^*])\*(?!\s)(.+?)\*(?!\*)/g, '$1<em>$2</em>').replace(/`([^`]+)`/g, '<code>$1</code>');
   const out = [];
   let list = null;
   for (const raw of String(text || '').split('\n')) {
@@ -180,6 +183,7 @@ export function md(text) {
 
 /** Show an upgrade prompt when the API says the daily quota is used up. Returns true if handled. */
 export function handleQuota(err) {
+  if (err?.code === 'consent_required') { askConsent(err); return true; }
   if (err?.code !== 'quota_exceeded') return false;
   toast(err.message, 'error');
   setTimeout(() => { if (confirm(`${err.message}\n\nดูแพ็กเกจ Pro?`)) location.href = '/pricing.html'; }, 300);
@@ -217,4 +221,27 @@ export async function enablePush() {
   const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, (c) => c.charCodeAt(0)) });
   await api('/notifications/push', { method: 'POST', body: sub.toJSON() });
   return true;
+}
+
+/** Friendly dialog to grant a missing consent; the user then simply tries again. */
+export function askConsent(err) {
+  const dlg = document.createElement('dialog');
+  dlg.className = 'modal';
+  dlg.innerHTML = `<div class="modal__body" style="text-align:center">
+    <img src="/img/mascot.svg" alt="" width="84" height="84" style="margin:0 auto 6px">
+    <h2>ขออนุญาตก่อนนะ 🙏</h2>
+    <p><strong>${esc(err.purpose_label || 'ฟีเจอร์นี้')}</strong></p>
+    <p class="muted">${esc(err.purpose_desc || '')}</p>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px">
+      <button class="btn btn--ghost" data-no>ไว้ก่อน</button><button class="btn btn--primary btn--glow" data-yes>อนุญาต</button></div>
+    <p class="small muted" style="margin-top:12px">ถอนความยินยอมได้ทุกเมื่อที่หน้า "ของฉัน"</p></div>`;
+  document.body.append(dlg);
+  dlg.showModal();
+  const close = () => { dlg.close(); dlg.outerHTML = ''; };
+  dlg.querySelector('[data-no]').onclick = close;
+  dlg.querySelector('[data-yes]').onclick = async () => {
+    try { await api('/me/consents', { method: 'PUT', body: { granted: { [err.purpose]: true } } }); toast('ขอบคุณนะ ✨ ลองอีกครั้งได้เลย'); }
+    catch (e) { toast(e.message, 'error'); }
+    close();
+  };
 }

@@ -140,7 +140,7 @@ export async function cached(purpose, keyParts, compute) {
  * Streaming chat completion (SSE from MiniMax). Calls onDelta(text) for each content chunk.
  * Reasoning arrives in delta.reasoning_content and is ignored. Returns the full text.
  */
-export async function chatStream({ purpose, messages, maxTokens = 1500, effort, onDelta, signal }) {
+export async function chatStream({ purpose, messages, maxTokens = 1500, effort, onDelta, signal, model }) {
   if (!aiEnabled()) throw new AiError('ระบบ AI ยังไม่พร้อมใช้งาน (ผู้ดูแลยังไม่ได้ตั้งค่า MINIMAX_API_KEY)', { code: 'ai_disabled', status: 503 });
   if ((await tokensUsedToday()) >= config.minimax.dailyTokenBudget) throw new AiError('ใช้ AI ครบงบประมาณของวันนี้แล้ว', { code: 'ai_budget', status: 429 });
   const started = Date.now();
@@ -151,7 +151,7 @@ export async function chatStream({ purpose, messages, maxTokens = 1500, effort, 
       method: 'POST',
       headers: { Authorization: `Bearer ${config.minimax.apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: config.minimax.model, messages, stream: true, stream_options: { include_usage: true },
+        model: model || config.minimax.model, messages, stream: true, stream_options: { include_usage: true },
         max_completion_tokens: maxTokens, reasoning_effort: effort || config.minimax.reasoningEffort,
       }),
       signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(120_000)]) : AbortSignal.timeout(120_000),
@@ -186,7 +186,7 @@ export async function chatStream({ purpose, messages, maxTokens = 1500, effort, 
         if (visible.length > full.length) { const text = visible.slice(full.length); full = visible; onDelta?.(text); }
       }
     }
-    await logUsage({ purpose, model: config.minimax.model, ok: true, duration_ms: Date.now() - started, prompt_tokens: usage.prompt_tokens || 0, completion_tokens: usage.completion_tokens || 0, total_tokens: usage.total_tokens || 0 });
+    await logUsage({ purpose, model: model || config.minimax.model, ok: true, duration_ms: Date.now() - started, prompt_tokens: usage.prompt_tokens || 0, completion_tokens: usage.completion_tokens || 0, total_tokens: usage.total_tokens || 0 });
     return stripThink(full);
   } catch (e) {
     await logUsage({ purpose, model: config.minimax.model, ok: false, duration_ms: Date.now() - started, error: String(e.message).slice(0, 500) });

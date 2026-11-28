@@ -30,6 +30,8 @@ if (mode === 'line') {
   if (!pending) mode = 'login';
 }
 
+const consents = () => ({ ai_processing: form.c_ai_processing.checked, personalization: form.c_personalization.checked, marketing: form.c_marketing.checked });
+
 const COPY = {
   login: ['ยินดีต้อนรับกลับมา', 'เข้าสู่ระบบเพื่อดูงานที่ตรงกับคุณ', 'เข้าสู่ระบบ'],
   register: ['เริ่มต้นเส้นทางสอบติด', 'สมัครฟรี ใช้เวลาไม่ถึง 1 นาที', 'สร้างบัญชี'],
@@ -76,7 +78,7 @@ form.addEventListener('submit', async (e) => {
     }
     if (mode === 'line') {
       if (!form.accept_terms.checked) throw new Error('กรุณายอมรับเงื่อนไขและนโยบายความเป็นส่วนตัว');
-      await api('/auth/line/complete', { method: 'POST', body: { email: pending.needs_email ? email : undefined, display_name: form.display_name.value.trim() || undefined, accept_terms: true } });
+      await api('/auth/line/complete', { method: 'POST', body: { email: pending.needs_email ? email : undefined, display_name: form.display_name.value.trim() || undefined, accept_terms: true, consents: consents() } });
       location.href = `/onboarding.html?next=${encodeURIComponent(next)}`;
       return;
     }
@@ -84,6 +86,7 @@ form.addEventListener('submit', async (e) => {
     if (mode === 'register') {
       body.display_name = form.display_name.value.trim() || email.split('@')[0];
       body.accept_terms = form.accept_terms.checked;
+      body.consents = consents();
       if (!body.accept_terms) throw new Error('กรุณายอมรับเงื่อนไขและนโยบายความเป็นส่วนตัว');
       if (body.password.length < 8) throw new Error('รหัสผ่านอย่างน้อย 8 ตัวอักษร');
     }

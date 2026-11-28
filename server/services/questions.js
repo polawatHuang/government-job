@@ -3,6 +3,7 @@ import { db, now } from '../db.js';
 import { chatJson } from '../ai/minimax.js';
 import { generateQuestionsMessages, verifyQuestionMessages } from '../ai/prompts.js';
 import { parseJson, sha256 } from '../lib/util.js';
+import { findRefs, refsPrompt } from './legal.js';
 
 export const questionHash = (stem, choices) =>
   sha256(`${String(stem).replace(/\s+/g, ' ').trim()}|${choices.map((c) => String(c).trim()).join('|')}`);
@@ -53,9 +54,10 @@ export async function generateQuestions({ categoryId, difficulty = 2, count = 5,
   if (!category) throw Object.assign(new Error('ไม่พบหมวดข้อสอบ'), { status: 404 });
   const avoid = (await db('questions').where({ category_id: categoryId }).orderBy('id', 'desc').limit(15).select('stem')).map((r) => r.stem);
 
+  const refs = category.subject === 'civil' ? await findRefs(`${category.name_th} ${category.description || ''}`, 6) : [];
   const { questions } = await chatJson({
     purpose: 'generate_questions',
-    messages: generateQuestionsMessages({ category, subject: category.subject, difficulty, count, avoid }),
+    messages: generateQuestionsMessages({ category, subject: category.subject, difficulty, count, avoid, refs: refsPrompt(refs) }),
     schema: z.object({ questions: z.array(z.any()).min(1).max(15) }),
     maxTokens: 6000,
     effort: 'medium',

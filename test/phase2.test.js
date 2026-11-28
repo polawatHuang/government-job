@@ -67,7 +67,7 @@ before(async () => {
   };
   server = createApp().listen(0);
   base = `http://127.0.0.1:${server.address().port}`;
-  const r = await call('POST', '/api/auth/register', { email: 'u1@example.test', password: 'test-pass-123', display_name: 'ผู้ทดสอบ', accept_terms: true });
+  const r = await call('POST', '/api/auth/register', { email: 'u1@example.test', password: 'test-pass-123', display_name: 'ผู้ทดสอบ', accept_terms: true, consents: { personalization: true, ai_processing: true } });
   assert.equal(r.status, 201);
 });
 
@@ -183,7 +183,7 @@ test('slip upload validates the image format', async () => {
 test('admin: AI generates questions, an independent solve verifies them, nothing is published unreviewed', async () => {
   const userCookie = cookie;
   cookie = '';
-  await call('POST', '/api/auth/register', { email: 'admin@example.test', password: 'test-pass-123', display_name: 'Admin', accept_terms: true });
+  await call('POST', '/api/auth/register', { email: 'admin@example.test', password: 'test-pass-123', display_name: 'Admin', accept_terms: true, consents: { personalization: true, ai_processing: true } });
   const cat = await db('exam_categories').where({ slug: 'math-problems' }).first();
   external.minimaxJson = [
     '```json\n' + JSON.stringify({ questions: [

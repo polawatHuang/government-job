@@ -16,6 +16,7 @@ import billingRoutes from './routes/billing.js';
 import gameRoutes from './routes/game.js';
 import notificationRoutes from './routes/notifications.js';
 import storyRoutes from './routes/stories.js';
+import chatbotRoutes from './routes/chatbot.js';
 import lineRoutes, { lineWebhook } from './routes/line.js';
 import compression from 'compression';
 import { readImage } from './services/media.js';
@@ -64,6 +65,7 @@ export function createApp() {
   api.use('/game', gameRoutes);
   api.use('/notifications', notificationRoutes);
   api.use('/stories', storyRoutes);
+  api.use('/chatbot', chatbotRoutes);
   api.use('/line', lineRoutes);
   api.use('/', publicRoutes);
   api.use((_req, res) => res.status(404).json({ ok: false, error: { code: 'not_found', message: 'ไม่พบ API นี้' } }));
@@ -84,6 +86,13 @@ export function createApp() {
       res.set({ 'Content-Type': 'image/jpeg', 'Cache-Control': img.status === 'published' ? 'public, max-age=604800' : 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
       res.send(buf);
     } catch (e) { next(e); }
+  });
+
+  // PDF.js (viewer + worker) served from the installed package, same origin so the worker is allowed.
+  const pdfjsDir = path.join(config.publicDir, '..', 'node_modules', 'pdfjs-dist', 'build');
+  app.get(/^\/vendor\/pdfjs\/(pdf\.min\.mjs|pdf\.worker\.min\.mjs)$/, (req, res) => {
+    res.set('Cache-Control', 'public, max-age=2592000, immutable');
+    res.type('text/javascript').sendFile(path.join(pdfjsDir, req.params[0]));
   });
 
   app.use(express.static(config.publicDir, { extensions: ['html'], maxAge: config.isProd ? '1h' : 0 }));

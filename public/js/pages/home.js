@@ -1,5 +1,5 @@
 import { $, api, countUp, esc, getMe, jobCard, reveal, skeletons } from '../lib.js';
-import { levelBar, missionsList, readinessBlock, storyCard, streakPill } from '../widgets.js';
+import { dailyCheer, levelBar, missionsList, readinessBlock, storyCard, streakPill } from '../widgets.js';
 
 // Rotating "typing" placeholder in the hero search.
 const examples = ['นักวิชาการคอมพิวเตอร์', 'พนักงานราชการ เชียงใหม่', 'พยาบาลวิชาชีพ', 'ธุรการ วุฒิ ปวส.', 'กรมสรรพากร', 'นักวิเคราะห์นโยบายและแผน'];
@@ -65,6 +65,7 @@ async function commandCenter() {
   el.innerHTML = `
     <div class="command__hero glass reveal">
       <div class="command__top"><h2>สวัสดี ${esc(me.display_name)} 👋</h2>${streakPill(g.streak)}</div>
+      <div class="cheer-line"><img src="/img/mascot.svg" alt="" width="44" height="44" class="mascot-bounce"><p>${esc(dailyCheer())}</p></div>
       ${goal ? `<p class="muted" style="margin:0">🎯 ${esc(goal)}${days != null && days >= 0 ? ` · <strong style="color:var(--brand)">อีก ${days} วันสอบ</strong>` : ''}</p>` : '<a class="small" href="/onboarding.html">ตั้งเป้าหมายหน่วยงานในฝัน →</a>'}
       ${levelBar(g.level)}
       ${readinessBlock(r)}

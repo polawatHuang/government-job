@@ -32,6 +32,9 @@ export function errorHandler(err, _req, res, _next) {
   if (status >= 500) console.error(err);
   res.status(status).json({
     ok: false,
-    error: { code: err.code || 'server_error', message: status >= 500 && !err.code?.startsWith('ai_') ? 'เกิดข้อผิดพลาดในระบบ' : err.message },
+    error: {
+      code: err.code || 'server_error', message: status >= 500 && !err.code?.startsWith('ai_') ? 'เกิดข้อผิดพลาดในระบบ' : err.message,
+      ...(err.code === 'consent_required' ? { purpose: err.purpose, purpose_label: err.purpose_label, purpose_desc: err.purpose_desc } : {}),
+    },
   });
 }

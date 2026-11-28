@@ -1,6 +1,6 @@
 // Service worker: offline app shell, smart caching, and Web Push.
 // Bump on deploys that change cached files (old caches are cleared on activate).
-const VERSION = 'v4-3';
+const VERSION = 'v4-4';
 const SHELL = `shell-${VERSION}`;
 const RUNTIME = `runtime-${VERSION}`;
 const PRECACHE = [
@@ -48,9 +48,10 @@ self.addEventListener('fetch', (event) => {
   const sameOrigin = url.origin === self.location.origin;
   // Our own code changes on every deploy: always try the network, use the cache only offline.
   if (sameOrigin && /\.(css|js|json|webmanifest)$/.test(url.pathname)) { event.respondWith(networkFirst(req)); return; }
-  // Images, fonts and pinned CDN libraries rarely change: serve fast from cache, refresh in the background.
-  const isCdn = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdnjs.cloudflare.com', 'unpkg.com'].includes(url.hostname);
-  if ((sameOrigin && /\.(svg|png|jpg|webp|woff2?)$/.test(url.pathname)) || isCdn || url.pathname.startsWith('/media/stories/')) event.respondWith(staleWhileRevalidate(req));
+  // Same-origin images: serve fast from cache, refresh in the background.
+  // Cross-origin requests (CDNs, fonts, map tiles) are left to the browser: fetching them from the
+  // worker would be blocked by the page's connect-src CSP and break charts, maps and fonts.
+  if (sameOrigin && (/\.(svg|png|jpg|webp|woff2?)$/.test(url.pathname) || url.pathname.startsWith('/media/stories/'))) event.respondWith(staleWhileRevalidate(req));
 });
 
 // ---------- Web Push ----------

@@ -13,6 +13,11 @@ import { paymentView } from '../services/billing.js';
 import { onStatusChange, serializeStory } from '../services/stories.js';
 import { deleteImage, readImage } from '../services/media.js';
 import { notify } from '../services/notify.js';
+import { describeSettings, saveSettings } from '../services/settings.js';
+import { smtp } from '../services/mailer.js';
+import * as webpush from 'web-push';
+import { chat, chatJson as chatJsonAi } from '../ai/minimax.js';
+import { legalDraftMessages } from '../ai/prompts.js';
 
 const r = Router();
 r.use(requireUser, requireAdmin);
@@ -313,6 +318,118 @@ r.put('/comments/:id', ah(async (req, res) => {
   await db('comments').where({ id: Number(req.params.id) }).update({ status });
   await audit(req, 'comment_status', `comment:${req.params.id}`, { status });
   ok(res, true);
+}));
+
+// --- service settings (API keys) ---
+r.get('/settings', ah(async (_req, res) => ok(res, describeSettings())));
+
+r.put('/settings', ah(async (req, res) => {
+  const { changes } = z.object({ changes: z.record(z.string(), z.string().max(4000).nullable()) }).parse(req.body);
+  const touched = await saveSettings(changes, req.user.id);
+  // Audit which keys changed, never their values.
+  await audit(req, 'settings_update', 'settings', { keys: touched });
+  ok(res, { updated: touched, settings: describeSettings() });
+}));
+
+r.post('/settings/vapid', ah(async (req, res) => {
+  const keys = webpush.generateVAPIDKeys();
+  await saveSettings({ VAPID_PUBLIC_KEY: keys.publicKey, VAPID_PRIVATE_KEY: keys.privateKey }, req.user.id);
+  await audit(req, 'settings_update', 'settings', { keys: ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY'], generated: true });
+  ok(res, describeSettings());
+}));
+
+/** Live connection checks. Each returns { ok, message } and never echoes secrets. */
+r.post('/settings/test/:group', ah(async (req, res) => {
+  const env = (k) => process.env[k] || '';
+  const t0 = Date.now();
+  const done = (okv, message) => ok(res, { ok: okv, message, ms: Date.now() - t0 });
+  try {
+    switch (req.params.group) {
+      case 'minimax': {
+        if (!env('MINIMAX_API_KEY')) return done(false, 'ยังไม่ได้ใส่ API Key');
+        const r2 = await chat({ purpose: 'settings_test', messages: [{ role: 'user', content: 'ตอบคำว่า OK คำเดียว' }], maxTokens: 300, effort: 'low' });
+        return done(true, `เชื่อมต่อได้ (${process.env.MINIMAX_MODEL_CHAT || 'MiniMax-M3.1-Flash'}) ตอบว่า: ${r2.content.slice(0, 40)}`);
+      }
+      case 'slip2go': {
+        if (!env('SLIP2GO_API_URL') || !env('SLIP2GO_SECRET_KEY')) return done(false, 'ยังไม่ได้ใส่ API URL หรือ Secret Key');
+        const r2 = await fetch(`${env('SLIP2GO_API_URL').replace(/\/$/, '')}/api/account/info`, { headers: { Authorization: `Bearer ${env('SLIP2GO_SECRET_KEY')}` }, signal: AbortSignal.timeout(15_000) });
+        const j = await r2.json().catch(() => ({}));
+        if (String(j.code) === '200001') return done(true, `ร้าน ${j.data?.shopName || '-'} · แพ็กเกจ ${j.data?.package || '-'} · ตรวจได้อีกประมาณ ${j.data?.estimatedQuotaSlip ?? '-'} สลิป`);
+        return done(false, `Slip2Go ตอบกลับ ${j.code || r2.status}: ${j.message || 'ไม่สำเร็จ'}`);
+      }
+      case 'email': {
+        if (!env('SMTP_HOST') || !env('MAIL_FROM')) return done(false, 'ยังไม่ได้ใส่ SMTP Host หรือผู้ส่ง');
+        await smtp().verify();
+        return done(true, `เชื่อมต่อ ${env('SMTP_HOST')} ได้`);
+      }
+      case 'push': {
+        if (!env('VAPID_PUBLIC_KEY') || !env('VAPID_PRIVATE_KEY')) return done(false, 'ยังไม่มีคีย์ กด "สร้างคีย์ใหม่"');
+        webpush.setVapidDetails(env('VAPID_SUBJECT') || 'mailto:admin@example.com', env('VAPID_PUBLIC_KEY'), env('VAPID_PRIVATE_KEY'));
+        return done(true, 'คีย์ถูกต้อง');
+      }
+      case 'line_oa': {
+        if (!env('LINE_CHANNEL_ACCESS_TOKEN')) return done(false, 'ยังไม่ได้ใส่ Channel Access Token');
+        const r2 = await fetch('https://api.line.me/v2/bot/info', { headers: { Authorization: `Bearer ${env('LINE_CHANNEL_ACCESS_TOKEN')}` }, signal: AbortSignal.timeout(15_000) });
+        const j = await r2.json().catch(() => ({}));
+        return r2.ok ? done(true, `เชื่อมต่อ OA "${j.displayName || '-'}" (${j.basicId || ''}) ได้`) : done(false, `LINE ตอบกลับ ${r2.status}: ${j.message || ''}`);
+      }
+      case 'line_login': {
+        const id = env('LINE_LOGIN_CHANNEL_ID');
+        if (!id || !env('LINE_LOGIN_CHANNEL_SECRET')) return done(false, 'ยังไม่ได้ใส่ Channel ID หรือ Secret');
+        if (!/^\d{10}$/.test(id)) return done(false, 'Channel ID ควรเป็นตัวเลข 10 หลัก');
+        return done(true, `พร้อมใช้งาน · Callback URL ที่ต้องตั้งใน LINE: ${process.env.APP_URL || ''}/auth/line/callback`);
+      }
+      default: return done(false, 'ไม่มีการทดสอบสำหรับกลุ่มนี้');
+    }
+  } catch (e) { return done(false, e.message); }
+}));
+
+// --- legal knowledge base ---
+const LegalRef = z.object({
+  law_name: z.string().trim().min(3).max(255),
+  section: z.string().trim().max(60).optional().nullable(),
+  title: z.string().trim().min(2).max(255),
+  content: z.string().trim().min(10).max(8000),
+  keywords: z.string().trim().max(500).optional().nullable(),
+  source_url: z.string().trim().url().max(500).optional().nullable().or(z.literal('').transform(() => null)),
+});
+
+r.get('/legal', ah(async (_req, res) => ok(res, await db('legal_refs').orderBy([{ column: 'status' }, { column: 'law_name' }, { column: 'id' }]))));
+
+r.post('/legal', ah(async (req, res) => {
+  const data = LegalRef.parse(req.body);
+  const [id] = await db('legal_refs').insert({ ...data, status: 'draft', updated_by: req.user.id, updated_at: now() });
+  await audit(req, 'legal_add', `legal:${typeof id === 'object' ? id.id : id}`);
+  ok(res, { id: typeof id === 'object' ? id.id : id }, 201);
+}));
+
+r.put('/legal/:id', ah(async (req, res) => {
+  const body = LegalRef.partial().extend({ status: z.enum(['draft', 'approved']).optional() }).parse(req.body);
+  const update = { ...body, updated_by: req.user.id, updated_at: now() };
+  if (body.status === 'approved') update.approved_at = now();
+  // Editing an approved entry's text sends it back to draft so a human re-checks it.
+  if (!body.status && (body.content || body.section || body.law_name)) update.status = 'draft';
+  await db('legal_refs').where({ id: Number(req.params.id) }).update(update);
+  await audit(req, 'legal_update', `legal:${req.params.id}`, { status: update.status });
+  ok(res, true);
+}));
+
+r.delete('/legal/:id', ah(async (req, res) => {
+  await db('legal_refs').where({ id: Number(req.params.id) }).del();
+  await audit(req, 'legal_delete', `legal:${req.params.id}`);
+  ok(res, true);
+}));
+
+/** AI drafts an entry from pasted law text; always saved as draft for a human to approve. */
+r.post('/legal/draft', ah(async (req, res) => {
+  if (!aiEnabled()) throw new HttpError(503, 'ยังไม่ได้ตั้งค่า MINIMAX_API_KEY', 'ai_disabled');
+  const { law_name, text, source_url } = z.object({ law_name: z.string().trim().min(3).max(255), text: z.string().trim().min(30).max(12000), source_url: z.string().url().max(500).optional() }).parse(req.body);
+  const d = await chatJsonAi({
+    purpose: 'legal_draft', messages: legalDraftMessages({ lawName: law_name, text }), maxTokens: 1500,
+    schema: z.object({ section: z.string().nullish(), title: z.string(), content: z.string(), keywords: z.string().default('') }),
+  });
+  const [id] = await db('legal_refs').insert({ law_name, section: d.section || null, title: d.title.slice(0, 255), content: d.content, keywords: d.keywords.slice(0, 500), source_url: source_url || null, status: 'draft', updated_by: req.user.id, updated_at: now() });
+  ok(res, { id: typeof id === 'object' ? id.id : id }, 201);
 }));
 
 export default r;

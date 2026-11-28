@@ -9,6 +9,7 @@ import { SearchQuery } from '../services/search.js';
 import { parseJson, todayBangkok } from '../lib/util.js';
 import { recordEvent } from '../services/gamification.js';
 import { deleteImage } from '../services/media.js';
+import { CONSENT_VERSION, PURPOSES, getConsents, hasConsent, setConsents } from '../services/consent.js';
 
 const r = Router();
 r.use(requireUser);
@@ -33,7 +34,17 @@ r.put('/profile', ah(async (req, res) => {
 }));
 
 /** Postings that match the user's profile: active, eligible-ish, nearest province first. */
+r.get('/consents', ah(async (req, res) => ok(res, { version: CONSENT_VERSION, purposes: PURPOSES, granted: await getConsents(req.user.id) })));
+
+r.put('/consents', ah(async (req, res) => {
+  const changes = z.partialRecord(z.enum(Object.keys(PURPOSES)), z.boolean()).parse(req.body?.granted || {});
+  await setConsents(req.user.id, changes, 'settings');
+  ok(res, { granted: await getConsents(req.user.id) });
+}));
+
 r.get('/recommendations', ah(async (req, res) => {
+  // Personalised matching uses profile data, so it needs that consent.
+  if (!(await hasConsent(req.user.id, 'personalization'))) return ok(res, []);
   const profile = await db('user_profiles').where({ user_id: req.user.id }).first();
   if (!profile) return ok(res, []);
   const rows = await db('job_postings as j').leftJoin('provinces as p', 'p.code', 'j.province_code')
@@ -122,7 +133,7 @@ r.get('/export', ah(async (req, res) => {
   ]);
   const messages = conversations.length ? await db('tutor_messages').whereIn('conversation_id', conversations.map((c) => c.id)) : [];
   res.setHeader('Content-Disposition', 'attachment; filename="my-data.json"');
-  ok(res, { user, profile, saved_jobs: saved, saved_searches: searches, exam_attempts: attempts, question_stats: stats, tutor_conversations: conversations, tutor_messages: messages, subscriptions, payments, xp_ledger: xp, badges, missions, study_plans: plans, notifications, stories, comments: storyComments });
+  ok(res, { user, profile, saved_jobs: saved, saved_searches: searches, exam_attempts: attempts, question_stats: stats, tutor_conversations: conversations, tutor_messages: messages, subscriptions, payments, xp_ledger: xp, badges, missions, study_plans: plans, notifications, stories, comments: storyComments, consents: await db('user_consents').where({ user_id: uid }) });
 }));
 
 /** PDPA: delete account and all personal data. */
@@ -147,7 +158,7 @@ r.delete('/account', ah(async (req, res) => {
     for (const t of ['saved_jobs', 'saved_searches', 'user_profiles', 'sessions', 'exam_attempts', 'user_question_stats',
       'tutor_conversations', 'usage_counters', 'subscriptions', 'payments', 'xp_ledger', 'user_streaks', 'user_missions',
       'user_badges', 'study_plans', 'notifications', 'notification_prefs', 'push_subscriptions', 'story_reactions', 'comments',
-      'reports', 'line_links', 'line_link_codes']) await trx(t).where({ user_id: uid }).del();
+      'reports', 'line_links', 'line_link_codes', 'user_consents', 'auth_tokens', 'oauth_accounts']) await trx(t).where({ user_id: uid }).del();
     await trx('users').where({ id: uid }).del();
     await trx('audit_log').insert({ action: 'account_deleted', target: `user:${uid}` });
   });

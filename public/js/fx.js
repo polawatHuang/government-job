@@ -92,7 +92,17 @@ function splitHeadline(h) {
   h.classList.add('fx-split');
 }
 
+// ---------- น้องติด in every empty state (emoji becomes a little speech badge) ----------
+function mascotEmpty(root = document) {
+  root.querySelectorAll?.('.empty__art:not([data-mascot])').forEach((el) => {
+    el.dataset.mascot = '1';
+    const emoji = el.textContent.trim();
+    el.innerHTML = `<img src="/img/mascot.svg" alt="" width="92" height="92" class="mascot-bounce">${emoji ? `<span class="empty__emoji">${emoji}</span>` : ''}`;
+  });
+}
+
 function scan(root = document) {
+  mascotEmpty(root);
   if (finePointer) {
     root.querySelectorAll(TILT).forEach(bindTilt);
     root.querySelectorAll(MAGNET).forEach(bindMagnet);
@@ -100,7 +110,11 @@ function scan(root = document) {
 }
 
 export function initFx() {
-  if (reduced) return;
+  if (reduced) {
+    mascotEmpty();
+    new MutationObserver(() => mascotEmpty()).observe(document.body, { childList: true, subtree: true });
+    return;
+  }
   document.documentElement.classList.add('fx-on');
   document.querySelectorAll('.hero h1, .story-head h1, .result-hero h1').forEach(splitHeadline);
   if (finePointer) spotlight();

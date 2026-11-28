@@ -2,6 +2,7 @@
 // Missions are created lazily on the user's first visit of the (Bangkok) day, so no midnight cron is needed.
 import { db, now } from '../db.js';
 import { parseJson, todayBangkok } from '../lib/util.js';
+import { hasConsent } from './consent.js';
 
 export const XP = { answer_correct: 3, answer_wrong: 1 };
 
@@ -109,7 +110,7 @@ export async function ensureDailyMissions(userId, today = todayBangkok()) {
   if (existing.length) return existing;
   const rand = dayRand(`${userId}:${today}`);
   const picks = [['answer', [10], {}]];
-  const weak = await weakestCategory(userId);
+  const weak = (await hasConsent(userId, 'personalization')) ? await weakestCategory(userId) : null;
   const due = await db('user_question_stats').where({ user_id: userId }).where('next_review_at', '<=', now()).count({ n: 'question_id' }).first();
   if (Number(due?.n) >= 5) picks.push(['review', [5], {}]);
   else if (weak) picks.push(['weak_category', [5, weak.name], { category_id: weak.id }]);
