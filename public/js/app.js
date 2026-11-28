@@ -124,11 +124,13 @@ if (!['exam-take', 'tutor', 'exam-offline', 'story-new', 'interview'].includes(d
   const focused = ['auth', 'reset', 'onboarding', 'offline', 'notfound'].includes(document.body.dataset.page);
   const host = hero || (focused ? document.querySelector('#main') : null);
   if (host && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    // The home hero has its own stage column, so the scene never sits behind the headline.
+    const stage = hero?.querySelector('.hero__stage');
     const el = document.createElement('div');
     el.className = hero ? 'scene3d hero-3d' : 'scene3d';
     el.setAttribute('aria-hidden', 'true');
-    host.prepend(el);
-    const start = () => import('./scene3d.js').then((m) => m.mountHero(el, { compact: !hero || document.body.dataset.page !== 'home' })).catch((e) => console.warn('3d', e));
+    (stage || host).prepend(el);
+    const start = () => import('./scene3d.js?v=2').then((m) => m.mountHero(el, { compact: !hero || document.body.dataset.page !== 'home', stage: Boolean(stage) })).catch((e) => console.warn('3d', e));
     // Let the page's own content load first.
     if ('requestIdleCallback' in window) requestIdleCallback(start, { timeout: 1500 }); else setTimeout(start, 300);
   }

@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/app.css?v=1">
+<link rel="stylesheet" href="/css/app.css?v=2">
 </head>
 <body data-page="home">
 <div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -25,9 +25,16 @@
 <main id="main" class="container">
   <section class="command hidden" id="command"></section>
 
-  <section class="hero">
+  <section class="hero hero--split">
+    <div class="hero__stage" aria-hidden="true">
+      <div class="hero__glow"></div>
+      <div class="float-card glass float-card--a"><span>✦</span><div><b>AI สรุปประกาศแล้ว</b><small>20 หน้า → 20 วินาที</small></div></div>
+      <div class="float-card glass float-card--b"><span>🎯</span><div><b>ประเมินโอกาสสอบติด</b><small>จากผลฝึกสอบของคุณ</small></div></div>
+      <div class="float-card glass float-card--c"><span>📍</span><div><b>งานใกล้บ้านคุณ</b><small>เปิดรับสมัครอยู่ตอนนี้</small></div></div>
+    </div>
+    <div class="hero__copy">
     <span class="hero__eyebrow glass reveal"><span class="ai-badge">✦ AI</span> อ่านประกาศ 20 หน้าให้คุณใน 20 วินาที</span>
-    <h1 class="reveal">หางานราชการที่<span class="grad-text">ใช่</span><br>แล้วสอบให้<span class="grad-text">ติด</span></h1>
+    <h1 class="reveal">ฉันจะเป็น<span class="grad-text">ข้าราชการ</span><br>ให้ได้เลย</h1>
     <p class="hero__lead reveal">รวมประกาศรับสมัครงานภาครัฐทั่วประเทศไว้ที่เดียว ให้ AI สรุปประกาศ เช็คว่าคุณสมัครได้ไหม และบอกงานที่เปิดรับใกล้บ้านคุณ</p>
     <form class="searchbar reveal" action="/jobs.html" role="search">
       <span aria-hidden="true">🔎</span>
@@ -41,6 +48,7 @@
       <a class="chip chip--btn" href="/jobs.html?kor=no">✅ ไม่ต้องมีภาค ก.</a>
       <a class="chip chip--btn" href="/jobs.html?job_type=government_employee">พนักงานราชการ</a>
       <a class="chip chip--btn" href="/jobs.html?education=high_vocational">วุฒิ ปวส.</a>
+    </div>
     </div>
   </section>
 
@@ -93,6 +101,6 @@
 </main>
 <footer id="app-footer"></footer>
 <nav id="app-tabbar" aria-label="เมนูหลัก"></nav>
-<script type="module" src="/js/app.js?v=1"></script>
+<script type="module" src="/js/app.js?v=2"></script>
 </body>
 </html>

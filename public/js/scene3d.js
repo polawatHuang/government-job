@@ -28,7 +28,7 @@ function loop(container, renderer, frame) {
 }
 
 // ---------------------------------------------------------------- hero blob
-export async function mountHero(container, { compact = false } = {}) {
+export async function mountHero(container, { compact = false, stage = false } = {}) {
   if (!container || !webglOk()) return;
   const THREE = await loadThree();
   const mobile = innerWidth < 760;
@@ -72,6 +72,31 @@ export async function mountHero(container, { compact = false } = {}) {
     group.add(m);
   }
 
+  // Stage mode (home hero): halo rings and a drifting sparkle field around the blob.
+  const rings = [];
+  let sparkles = null;
+  if (stage) {
+    const ringDefs = [[2.35, 0x8b5cf6, 1.15, 0.25], [2.95, 0xec4899, -0.5, -0.35], [3.5, 0x22d3ee, 0.35, 0.9]];
+    for (const [r, c, rx, ry] of ringDefs) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.018, 12, 160), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.55 }));
+      ring.rotation.set(rx, ry, 0);
+      group.add(ring);
+      rings.push(ring);
+    }
+    const n = mobile ? 120 : 260;
+    const pts = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const r = 2 + Math.random() * 2.6;
+      const th = Math.random() * Math.PI * 2;
+      const ph = Math.acos(2 * Math.random() - 1);
+      pts.set([r * Math.sin(ph) * Math.cos(th), r * Math.cos(ph) * 0.8, r * Math.sin(ph) * Math.sin(th)], i * 3);
+    }
+    const sg = new THREE.BufferGeometry();
+    sg.setAttribute('position', new THREE.BufferAttribute(pts, 3));
+    sparkles = new THREE.Points(sg, new THREE.PointsMaterial({ color: isDark() ? 0xf0abfc : 0xa855f7, size: 0.045, transparent: true, opacity: 0.8, depthWrite: false }));
+    group.add(sparkles);
+  }
+
   // Pointer parallax (desktop) and scroll drift.
   const target = { x: 0, y: 0 };
   addEventListener('pointermove', (e) => { target.x = (e.clientX / innerWidth - 0.5) * 0.6; target.y = (e.clientY / innerHeight - 0.5) * 0.4; }, { passive: true });
@@ -88,15 +113,16 @@ export async function mountHero(container, { compact = false } = {}) {
     const wide = camera.aspect > 1.15;
     const visibleW = 2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.z * camera.aspect;
     const visibleH = visibleW / camera.aspect;
-    const offsetX = wide ? Math.min(visibleW * 0.35, 4.6) : 0;
-    const offsetY = wide ? -visibleH * 0.04 : visibleH * 0.3;
+    let offsetX = wide ? Math.min(visibleW * 0.35, 4.6) : 0;
+    let offsetY = wide ? -visibleH * 0.04 : visibleH * 0.3;
     // Size the blob relative to the visible height so it never gets clipped.
-    const scale = Math.min(wide ? 0.62 : 0.5, (visibleH * (wide ? 0.2 : 0.16)) / 1.55);
+    let scale = Math.min(wide ? 0.62 : 0.5, (visibleH * (wide ? 0.2 : 0.16)) / 1.55);
+    if (stage) { offsetX = 0; offsetY = 0; scale = (Math.min(visibleW, visibleH) * 0.46) / 3.6; } // fill its own column
     blob.position.set(offsetX, offsetY, 0);
     blob.scale.setScalar(scale);
     group.position.set(offsetX, offsetY, 0);
     group.scale.setScalar(scale * 1.05);
-    camera.position.z = (compact ? 9 : 7.5) * (camera.aspect < 0.8 ? 1.25 : 1);
+    if (!stage) camera.position.z = (compact ? 9 : 7.5) * (camera.aspect < 0.8 ? 1.25 : 1);
     camera.updateProjectionMatrix();
   };
 
@@ -120,8 +146,14 @@ export async function mountHero(container, { compact = false } = {}) {
       o.m.rotation.x = time * o.spin;
       o.m.rotation.y = time * o.spin * 0.7;
     }
-    group.rotation.x = target.y * 0.5;
-    group.rotation.y = target.x * 0.5;
+    group.rotation.x = target.y * (stage ? 0.9 : 0.5);
+    group.rotation.y = target.x * (stage ? 0.9 : 0.5);
+    if (stage) {
+      const bob = Math.sin(time * 0.8) * 0.08;
+      blob.position.y = bob;
+      rings.forEach((r, i) => { r.rotation.z = time * (0.12 + i * 0.05) * (i % 2 ? -1 : 1); });
+      if (sparkles) sparkles.rotation.y = time * 0.04;
+    }
     camera.position.y = -Math.min(scrollY, 600) * 0.0012;
     renderer.render(scene, camera);
   });

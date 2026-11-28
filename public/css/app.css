@@ -861,3 +861,35 @@ body.bot-open .bot-fab { display: none; }
 .iv-score { display: grid; grid-template-columns: 120px 1fr 34px; gap: 10px; align-items: center; font-size: .9rem; }
 .iv-score .bar-list__track { grid-column: auto; }
 .iv-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 16px; }
+
+/* ---------- Home hero: split layout, 3D lives in its own stage ---------- */
+.hero--split { display: grid; gap: 4px; padding-top: 12px; }
+.hero__stage { position: relative; height: clamp(230px, 62vw, 300px); width: 100%; max-width: 440px; margin: 0 auto; }
+.hero__stage .hero-3d { position: absolute; inset: 0; mask-image: none; -webkit-mask-image: none; }
+.hero__glow { position: absolute; inset: 14% 18%; border-radius: 50%; z-index: 0; filter: blur(34px);
+  background: radial-gradient(circle at 40% 40%, color-mix(in srgb, #a855f7 55%, transparent), color-mix(in srgb, #ec4899 25%, transparent) 55%, transparent 72%);
+  animation: glowPulse 6s ease-in-out infinite; }
+@keyframes glowPulse { 50% { transform: scale(1.12); opacity: .75; } }
+.hero__stage .scene3d { z-index: 1; }
+.float-card { position: absolute; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 9px 13px; border-radius: 16px; text-align: left; font-size: .8rem; line-height: 1.3; white-space: nowrap; box-shadow: var(--shadow-lg); animation: cardFloat 7s ease-in-out infinite; }
+.float-card > span { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--grad); color: #fff; font-size: 1rem; flex: none; }
+.float-card b { display: block; font-weight: 700; }
+.float-card small { color: var(--muted); }
+.float-card--a { left: 0; top: 10%; }
+.float-card--b { right: 0; top: 46%; animation-delay: -2.3s; }
+.float-card--c { left: 6%; bottom: 2%; animation-delay: -4.6s; }
+@keyframes cardFloat { 0%, 100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-10px) rotate(1deg); } }
+@media (max-width: 520px) { .float-card { font-size: .72rem; padding: 7px 10px; } .float-card > span { width: 26px; height: 26px; } .float-card small { display: none; } .float-card--c { display: none; } }
+.hero--split .hero__copy h1, .fx-on .hero--split h1 { text-shadow: none; }
+@media (min-width: 960px) {
+  .hero--split { grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); align-items: center; column-gap: 40px; text-align: left; padding: 56px 0 40px; }
+  .hero--split .hero__stage { order: 2; height: 470px; max-width: none; }
+  .hero--split h1 { margin: 0 0 .35em; max-width: none; font-size: clamp(2.6rem, 4.6vw, 3.9rem); line-height: 1.15; }
+  .hero--split .hero__lead { margin: 0 0 26px; }
+  .hero--split .searchbar { margin: 0; }
+  .hero--split .quick { justify-content: flex-start; }
+  .float-card--a { left: -4%; top: 12%; }
+  .float-card--b { right: -2%; top: 50%; }
+  .float-card--c { left: 4%; bottom: 8%; }
+}
+@media (prefers-reduced-motion: reduce) { .float-card, .hero__glow { animation: none; } }
