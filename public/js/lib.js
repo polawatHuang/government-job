@@ -111,7 +111,8 @@ export function jobCard(p, { distance = false } = {}) {
   const total = p.apply_start && p.apply_end ? Math.max(1, (Date.parse(p.apply_end) - Date.parse(p.apply_start)) / 86400000) : 30;
   const used = p.open_status === 'closed' ? 100 : p.days_left == null || p.open_status === 'upcoming' ? 0 : Math.min(100, Math.max(3, 100 - (p.days_left / total) * 100));
   const salary = salaryText(p);
-  return `<a class="job-card reveal" href="${esc(p.url)}">
+  const urgent = p.open_status !== 'closed' && p.open_status !== 'upcoming' && p.days_left != null && p.days_left <= 3;
+  return `<a class="job-card reveal${urgent ? ' job-card--urgent' : ''}" href="${esc(p.url)}">
     <div class="job-card__top">
       <div>
         <h3 class="job-card__title">${esc(p.position || p.title)}</h3>
@@ -190,6 +191,44 @@ export function handleQuota(err) {
   return true;
 }
 
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const PARTY = ['#6366f1', '#a855f7', '#ec4899', '#f59e0b', '#10b981', '#22d3ee'];
+
+/** Confetti rain from the top (DOM only, cleans itself up). */
+export function confetti({ count = 90, duration = 2600 } = {}) {
+  if (calm()) return;
+  const layer = document.createElement('div');
+  layer.className = 'confetti';
+  layer.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < count; i++) {
+    const p = document.createElement('i');
+    p.style.cssText = `--x:${Math.random() * 100}vw;--dx:${(Math.random() - 0.5) * 40}vw;--r:${Math.random() * 720 - 360}deg;--d:${duration * (0.6 + Math.random() * 0.6)}ms;--delay:${Math.random() * 300}ms;background:${PARTY[i % PARTY.length]};${i % 3 ? '' : 'border-radius:50%;'}`;
+    layer.append(p);
+  }
+  document.body.append(layer);
+  setTimeout(() => layer.remove(), duration * 1.4 + 400);
+}
+
+/** Small particle burst from an element (e.g. a correct answer). */
+export function burst(el, { count = 16, colors = PARTY } = {}) {
+  if (calm() || !el) return;
+  const r = el.getBoundingClientRect();
+  const layer = document.createElement('div');
+  layer.className = 'burst';
+  layer.setAttribute('aria-hidden', 'true');
+  layer.style.left = `${r.left + r.width * 0.12}px`;
+  layer.style.top = `${r.top + r.height / 2}px`;
+  for (let i = 0; i < count; i++) {
+    const p = document.createElement('i');
+    const a = (i / count) * Math.PI * 2;
+    const d = 40 + Math.random() * 50;
+    p.style.cssText = `--tx:${Math.cos(a) * d}px;--ty:${Math.sin(a) * d}px;background:${colors[i % colors.length]}`;
+    layer.append(p);
+  }
+  document.body.append(layer);
+  setTimeout(() => layer.remove(), 900);
+}
+
 /** Show XP / mission / badge rewards returned by the API (`game` objects). */
 export function celebrate(game) {
   if (!game) return;
@@ -205,7 +244,7 @@ export function celebrate(game) {
   for (const b of game.badges || []) pop(`<span class="reward__icon">${b.icon}</span><span><strong>ได้รับเหรียญ "${esc(b.name)}"</strong><small>${esc(b.desc)}</small></span>`, 'reward--badge');
   for (const m of game.completed || []) pop(`<span class="reward__icon">✅</span><span><strong>ภารกิจสำเร็จ!</strong><small>${esc(m.title)} · +${m.xp} XP</small></span>`, 'reward--mission');
   if (game.xp && !(game.completed || []).length && !(game.badges || []).length) pop(`<span class="xp-chip">+${game.xp} XP</span>`, 'reward--xp');
-  if ((game.completed || []).length || (game.badges || []).length) document.dispatchEvent(new CustomEvent('game:update'));
+  if ((game.completed || []).length || (game.badges || []).length) { confetti({ count: (game.badges || []).length ? 120 : 60 }); document.dispatchEvent(new CustomEvent('game:update')); }
 }
 
 /** Ask for notification permission and register this browser for Web Push. */

@@ -933,3 +933,60 @@ body.bot-open .bot-dock, .bot-dock[hidden], .bot-peek[hidden] { display: none; }
 .setup-help ol { padding-left: 1.2em; margin: 10px 0; display: grid; gap: 6px; }
 .copy-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 .copy-row code { flex: 1; min-width: 0; overflow-wrap: anywhere; padding: 6px 10px; border-radius: 10px; background: var(--bg-elev); border: 1px solid var(--border); font-size: .8rem; }
+
+/* =================== Wow kit =================== */
+/* Smooth cross-page transitions (browsers that support cross-document view transitions) */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: vtOut .28s ease both; }
+::view-transition-new(root) { animation: vtIn .42s cubic-bezier(.2,.9,.2,1) both; }
+@keyframes vtOut { to { opacity: 0; transform: scale(.985); filter: blur(3px); } }
+@keyframes vtIn { from { opacity: 0; transform: translateY(14px) scale(1.01); filter: blur(4px); } }
+
+/* Reading progress line */
+.scroll-progress { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 300; transform-origin: 0 50%; transform: scaleX(0); background: var(--grad-ai); background-size: 200% 100%; animation: shimmer 6s linear infinite; pointer-events: none; box-shadow: 0 0 12px rgba(168, 85, 247, .55); }
+
+/* Cursor aura */
+.cursor-aura { position: fixed; left: 0; top: 0; z-index: -1; width: 420px; height: 420px; margin: -210px 0 0 -210px; border-radius: 50%; pointer-events: none; opacity: 0; transition: opacity .6s;
+  background: radial-gradient(circle, rgba(168, 85, 247, .22), rgba(236, 72, 153, .1) 40%, transparent 70%); filter: blur(20px); }
+.cursor-aura.is-on { opacity: 1; }
+
+/* Button press ripple */
+.btn--primary, .btn--glow { position: relative; overflow: hidden; }
+.btn-ripple { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: rgba(255, 255, 255, .55); pointer-events: none; animation: ripple .65s ease-out forwards; }
+@keyframes ripple { to { transform: scale(26); opacity: 0; } }
+
+/* Confetti + bursts */
+.confetti { position: fixed; inset: 0; z-index: 400; pointer-events: none; overflow: hidden; }
+.confetti i { position: absolute; top: -12px; left: var(--x); width: 9px; height: 14px; border-radius: 2px; animation: confettiFall var(--d) cubic-bezier(.2,.6,.4,1) var(--delay) forwards; }
+@keyframes confettiFall { to { transform: translate(var(--dx), 108vh) rotate(var(--r)); } }
+.burst { position: fixed; z-index: 400; pointer-events: none; }
+.burst i { position: absolute; width: 8px; height: 8px; border-radius: 50%; animation: burstOut .8s cubic-bezier(.2,.8,.2,1) forwards; }
+@keyframes burstOut { from { transform: translate(0, 0) scale(1); opacity: 1; } to { transform: translate(var(--tx), var(--ty)) scale(.2); opacity: 0; } }
+
+/* น้องติด tilts its head toward the cursor */
+.mascot-bounce, .bot-fab img { rotate: calc(var(--look-x, 0deg) * .7); transition: rotate .4s cubic-bezier(.3,1.6,.6,1); }
+
+/* Urgent job cards: glowing pulse */
+.job-card--urgent { border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); }
+.fx-on .job-card--urgent .job-card__deadline { animation: urgentPulse 1.8s ease-in-out infinite; }
+@keyframes urgentPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, .45); } 50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); } }
+
+/* AI is thinking: aurora border on the chat input */
+.tutor__form.is-thinking textarea, .bot-form.is-thinking input { border-color: transparent; background: linear-gradient(var(--bg-elev), var(--bg-elev)) padding-box, var(--grad-ai) border-box; background-size: 100% 100%, 300% 100%; animation: shimmer 2.2s linear infinite; border-width: 2px; border-style: solid; }
+
+/* Pro plan: holographic shine sweep */
+.plan--pro { position: relative; overflow: hidden; }
+.plan--pro::after { content: ''; position: absolute; inset: -40% -60%; background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, .55) 50%, transparent 58%); transform: translateX(-60%); animation: shine 4.5s ease-in-out infinite; pointer-events: none; }
+@keyframes shine { 0%, 55% { transform: translateX(-60%); } 85%, 100% { transform: translateX(60%); } }
+
+/* Hero 3D on other pages: tucked into the top corner */
+.hero-3d.hero-3d--corner { inset: auto; top: -30px; right: -2%; left: auto; width: min(320px, 30%); height: 300px; mask-image: none; -webkit-mask-image: none; opacity: .95; }
+@media (max-width: 760px) { .hero-3d.hero-3d--corner { width: 170px; height: 170px; top: -36px; right: -46px; opacity: .55; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-progress, .plan--pro::after, .job-card--urgent .job-card__deadline { animation: none !important; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+}
+/* XP / level bars fill up with a glow when they appear */
+.fx-on .level .progress i, .fx-on .readiness .progress i { animation: growBar 1.3s cubic-bezier(.2,.9,.2,1) both; box-shadow: 0 0 14px rgba(168, 85, 247, .6); }
+@keyframes growBar { from { width: 0; } }

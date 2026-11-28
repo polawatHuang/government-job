@@ -113,9 +113,9 @@ addEventListener('offline', offlineBadge);
 await shell().catch(() => {});
 offlineBadge();
 bell();
-import('./fx.js').then((m) => m.initFx()).catch((e) => console.warn('fx', e));
+import('./fx.js?v=5').then((m) => m.initFx()).catch((e) => console.warn('fx', e));
 if (!['exam-take', 'tutor', 'exam-offline', 'story-new', 'interview'].includes(document.body.dataset.page)) {
-  import('./chatbot.js?v=4').then((m) => m.initChatbot()).catch((e) => console.warn('chatbot', e));
+  import('./chatbot.js?v=5').then((m) => m.initChatbot()).catch((e) => console.warn('chatbot', e));
 }
 
 // 3D scenes: the glass blob behind every hero, and a softer full-screen version on focused pages.
@@ -127,10 +127,12 @@ if (!['exam-take', 'tutor', 'exam-offline', 'story-new', 'interview'].includes(d
     // The home hero has its own stage column, so the scene never sits behind the headline.
     const stage = hero?.querySelector('.hero__stage');
     const el = document.createElement('div');
-    el.className = hero ? 'scene3d hero-3d' : 'scene3d';
+    // Other hero pages: a smaller scene tucked in the top corner, clear of the centred headline.
+    const corner = hero && !stage;
+    el.className = hero ? `scene3d hero-3d${corner ? ' hero-3d--corner' : ''}` : 'scene3d';
     el.setAttribute('aria-hidden', 'true');
     (stage || host).prepend(el);
-    const start = () => import('./scene3d.js?v=2').then((m) => m.mountHero(el, { compact: !hero || document.body.dataset.page !== 'home', stage: Boolean(stage) })).catch((e) => console.warn('3d', e));
+    const start = () => import('./scene3d.js?v=5').then((m) => m.mountHero(el, { compact: !hero || document.body.dataset.page !== 'home', stage: Boolean(stage) || corner })).catch((e) => console.warn('3d', e));
     // Let the page's own content load first.
     if ('requestIdleCallback' in window) requestIdleCallback(start, { timeout: 1500 }); else setTimeout(start, 300);
   }

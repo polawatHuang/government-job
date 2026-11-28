@@ -1,6 +1,8 @@
 // Global interaction effects in the spirit of 21st.dev components, in plain JS:
 // 3D tilt + glare cards, cursor spotlight, magnetic buttons, split-text headline reveal.
 // Everything is skipped for prefers-reduced-motion, and tilt/magnetic are skipped on touch devices.
+import { burst, confetti } from './lib.js';
+
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const finePointer = matchMedia('(hover: hover) and (pointer: fine)').matches;
 
@@ -101,6 +103,88 @@ function mascotEmpty(root = document) {
   });
 }
 
+// ---------- reading progress line at the top of every page ----------
+function scrollProgress() {
+  const bar = document.createElement('div');
+  bar.className = 'scroll-progress';
+  bar.setAttribute('aria-hidden', 'true');
+  document.body.append(bar);
+  let raf = 0;
+  const update = () => {
+    const max = document.documentElement.scrollHeight - innerHeight;
+    bar.style.transform = `scaleX(${max > 40 ? Math.min(1, scrollY / max) : 0})`;
+  };
+  addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(update); }, { passive: true });
+  addEventListener('resize', update, { passive: true });
+  update();
+}
+
+// ---------- soft colour aura that trails the cursor (desktop) ----------
+function cursorAura() {
+  const aura = document.createElement('div');
+  aura.className = 'cursor-aura';
+  aura.setAttribute('aria-hidden', 'true');
+  document.body.append(aura);
+  let x = innerWidth / 2, y = innerHeight / 3, tx = x, ty = y, raf = 0;
+  const step = () => {
+    x += (tx - x) * 0.12;
+    y += (ty - y) * 0.12;
+    aura.style.transform = `translate(${x}px, ${y}px)`;
+    raf = Math.abs(tx - x) + Math.abs(ty - y) > 0.5 ? requestAnimationFrame(step) : 0;
+  };
+  addEventListener('pointermove', (e) => { tx = e.clientX; ty = e.clientY; aura.classList.add('is-on'); if (!raf) raf = requestAnimationFrame(step); }, { passive: true });
+  document.addEventListener('pointerleave', () => aura.classList.remove('is-on'));
+}
+
+// ---------- sparkle burst when a primary button is pressed ----------
+function buttonSparkles() {
+  document.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest?.('.btn--primary, .btn--glow');
+    if (!b || b.disabled) return;
+    const s = document.createElement('span');
+    s.className = 'btn-ripple';
+    const r = b.getBoundingClientRect();
+    s.style.left = `${e.clientX - r.left}px`;
+    s.style.top = `${e.clientY - r.top}px`;
+    b.append(s);
+    setTimeout(() => s.remove(), 650);
+  }, { passive: true });
+}
+
+// ---------- น้องติด looks toward the cursor ----------
+function mascotGaze() {
+  let raf = 0;
+  addEventListener('pointermove', (e) => {
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(() => {
+      document.querySelectorAll('.mascot-bounce, .bot-fab img, .auth-card .logo__mark').forEach((m) => {
+        const r = m.getBoundingClientRect();
+        if (r.bottom < 0 || r.top > innerHeight) return;
+        const dx = (e.clientX - (r.left + r.width / 2)) / innerWidth;
+        const dy = (e.clientY - (r.top + r.height / 2)) / innerHeight;
+        m.style.setProperty('--look-x', `${(dx * 18).toFixed(1)}deg`);
+        m.style.setProperty('--look-y', `${(-dy * 14).toFixed(1)}deg`);
+      });
+    });
+  }, { passive: true });
+}
+
+// ---------- celebrate right answers and great results wherever they appear ----------
+function celebrateOnRender(node) {
+  // A just-answered question renders its correct choice with the pop animation (review lists set animation:none).
+  node.querySelectorAll?.('.choice.is-correct:not([style])').forEach((c) => {
+    if (c.dataset.fxBurst || !c.closest('#qcard')) return;
+    c.dataset.fxBurst = '1';
+    if (c.parentElement.querySelector('.is-wrong')) return; // only when the user got it right
+    requestAnimationFrame(() => burst(c));
+  });
+  node.querySelectorAll?.('.result-hero .ring').forEach((ring) => {
+    if (ring.dataset.fxParty) return;
+    ring.dataset.fxParty = '1';
+    if (Number(ring.style.getPropertyValue('--p')) >= 60) setTimeout(() => confetti({ count: 140 }), 500);
+  });
+}
+
 function scan(root = document) {
   mascotEmpty(root);
   if (finePointer) {
@@ -117,10 +201,15 @@ export function initFx() {
   }
   document.documentElement.classList.add('fx-on');
   document.querySelectorAll('.hero h1, .story-head h1, .result-hero h1').forEach(splitHeadline);
-  if (finePointer) spotlight();
+  scrollProgress();
+  buttonSparkles();
+  if (finePointer) { spotlight(); cursorAura(); mascotGaze(); }
   scan();
   // Cards are rendered after API calls; pick them up as they appear.
   new MutationObserver((muts) => {
-    for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1) { scan(n); if (n.matches?.(TILT) && finePointer) bindTilt(n); }
-  }).observe(document.body, { childList: true, subtree: true });
+    for (const m of muts) {
+      if (m.type === 'attributes') { if (m.target.matches('[data-step="done"].is-active') && !m.target.dataset.fxParty) { m.target.dataset.fxParty = '1'; confetti(); } continue; }
+      for (const n of m.addedNodes) if (n.nodeType === 1) { scan(n); celebrateOnRender(n); if (n.matches?.(TILT) && finePointer) bindTilt(n); }
+    }
+  }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 }

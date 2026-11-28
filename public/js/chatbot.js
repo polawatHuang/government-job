@@ -102,7 +102,7 @@ export async function initChatbot() {
         try { localStorage.setItem('chatbot:consent', '1'); } catch { /* ignore */ }
       }
     }
-    busy = true;
+    busy = true; form.classList.add("is-thinking");
     $('#bot-suggest').innerHTML = '';
     messages.push({ role: 'user', content: text });
     bubble('user', esc(text));
@@ -148,7 +148,7 @@ export async function initChatbot() {
       reply.classList.remove('bubble--typing', 'cursor');
       reply.innerHTML = `${esc(err.message)}${err.code === 'quota_exceeded' && !me ? ' <a href="/auth.html">เข้าสู่ระบบ</a>' : err.code === 'quota_exceeded' ? ' <a href="/pricing.html">ดูแพ็กเกจ Pro</a>' : ''}`;
     } finally {
-      busy = false;
+      busy = false; form.classList.remove("is-thinking");
     }
   }
 }

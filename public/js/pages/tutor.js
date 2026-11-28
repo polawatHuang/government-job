@@ -63,6 +63,7 @@ async function ensureConversation() {
 async function send(text) {
   if (busy || !text.trim()) return;
   busy = true;
+  form.classList.add('is-thinking');
   $('#starter').classList.add('hidden');
   bubble('user', esc(text));
   input.value = '';
@@ -116,6 +117,7 @@ async function send(text) {
     handleQuota(e);
   } finally {
     busy = false;
+    form.classList.remove('is-thinking');
     input.focus();
   }
 }

@@ -57,7 +57,7 @@ $('#exams').innerHTML = d.upcoming_exams.length
     const meta = await getMeta();
     const counts = new Map((d.by_province || []).map((p) => [p.code, p.count]));
     const provinces = meta.provinces.map((p) => ({ code: p.code, name: p.name_th, lat: Number(p.lat), lng: Number(p.lng), count: counts.get(p.code) || 0 }));
-    const { mountMap3d } = await import('../scene3d.js?v=2');
+    const { mountMap3d } = await import('../scene3d.js?v=5');
     if (!(await mountMap3d($('#map3d'), provinces))) card.classList.add('hidden');
   } catch (e) { console.warn('map3d', e); card.classList.add('hidden'); }
 })();
