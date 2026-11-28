@@ -7,6 +7,8 @@ export class ApiError extends Error {
     // No JSON body: the web server answered instead of the app (proxy timeout, restart, offline).
     const fallback = [502, 503, 504].includes(status) ? 'เซิร์ฟเวอร์ตอบช้าเกินไป ลองใหม่อีกครั้งในอีกสักครู่' : status === 0 ? 'เชื่อมต่อไม่ได้ ตรวจสอบอินเทอร์เน็ต' : 'เกิดข้อผิดพลาด';
     super(error?.message || fallback); this.status = status; this.code = error?.code; this.issues = error?.issues;
+    // Consent errors say which permission to ask for; keep it (dropping it made "อนุญาต" send nothing valid).
+    this.purpose = error?.purpose; this.purpose_label = error?.purpose_label; this.purpose_desc = error?.purpose_desc;
   }
 }
 
@@ -283,7 +285,7 @@ export function askConsent(err) {
   const close = () => { dlg.close(); dlg.outerHTML = ''; };
   dlg.querySelector('[data-no]').onclick = close;
   dlg.querySelector('[data-yes]').onclick = async () => {
-    try { await api('/me/consents', { method: 'PUT', body: { granted: { [err.purpose]: true } } }); toast('ขอบคุณนะ ✨ ลองอีกครั้งได้เลย'); }
+    try { await api('/me/consents', { method: 'PUT', body: { granted: { [err.purpose || 'ai_processing']: true } } }); toast('ขอบคุณนะ ✨ กดอีกครั้งได้เลย'); }
     catch (e) { toast(e.message, 'error'); }
     close();
   };
