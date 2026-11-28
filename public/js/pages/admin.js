@@ -119,7 +119,7 @@ async function renderSources() {
     <h2>แหล่งข้อมูล</h2>
     <p class="muted small">ระบบจะไปดูแต่ละแหล่งทุกรอบ cron และเมื่อกด 🚀 เริ่มดึงประกาศ เคารพ robots.txt และหน่วงเวลาระหว่างคำขอ แบบ "auto" ให้ MiniMax หาประกาศเองจากหน้าเว็บหน่วยงาน</p>
     <div class="table-wrap"><table><thead><tr><th>ชื่อ</th><th>ประเภท</th><th>สถานะล่าสุด</th><th></th></tr></thead><tbody>
-    ${rows.map((s) => `<tr><td><strong>${esc(s.name)}</strong><br><span class="small muted">${esc(s.url || '')}</span></td><td>${s.type}${s.enabled ? '' : ' (ปิด)'}</td>
+    ${rows.map((s) => `<tr><td><strong>${esc(s.name)}</strong><br><span class="small muted">${esc(s.url || '')}</span></td><td>${s.type}${s.enabled ? '' : ' (ปิด)'}${s.province_code === '11' ? '<br><span class="chip chip--info">📍 สมุทรปราการ</span>' : ''}</td>
       <td class="small">${esc(s.last_status || '-')}</td>
       <td style="white-space:nowrap">${s.type === 'manual' ? '' : `<button class="btn btn--ghost btn--sm" data-run="${s.id}">ดึงตอนนี้</button>
         <button class="btn btn--ghost btn--sm" data-toggle="${s.id}" data-enabled="${s.enabled ? 1 : 0}">${s.enabled ? 'ปิด' : 'เปิด'}</button>
@@ -567,7 +567,7 @@ function renderHarvest(run) {
   const crawlPct = run.sources_total ? run.sources_done / run.sources_total : 0;
   const aiPct = run.to_process ? run.processed / run.to_process : 1;
   const pct = run.phase === 'done' ? 100 : Math.round((run.phase === 'ai' ? 0.5 + aiPct * 0.5 : crawlPct * (run.ai ? 0.5 : 1)) * 100);
-  const stat = (v, k) => `<div class="harvest__stat"><strong>${Number(v || 0).toLocaleString('th-TH')}</strong><span>${k}</span></div>`;
+  const stat = (v, k) => `<div class="harvest__stat"><strong>${typeof v === 'string' ? esc(v) : Number(v || 0).toLocaleString('th-TH')}</strong><span>${k}</span></div>`;
   el.innerHTML = `
     <div class="harvest__bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
     <div class="harvest__now">
@@ -577,6 +577,7 @@ function renderHarvest(run) {
     </div>
     ${running && run.current?.length ? `<p class="small muted harvest__current"><span class="spin spin--dark"></span> กำลังเข้า: ${run.current.map(esc).join(' · ')}</p>` : ''}
     <div class="harvest__stats">
+      ${run.province_total ? stat(`${run.province_done || 0}/${run.province_total}`, '📍 หน่วยงานสมุทรปราการ') : ''}
       ${stat(run.sources_done, `เว็บที่เข้าแล้ว (จาก ${run.sources_total || 0})`)}
       ${stat(run.found, 'ลิงก์ประกาศที่พบ')}${stat(run.created, 'ประกาศใหม่')}
       ${stat(run.published, 'เผยแพร่แล้ว')}${stat(run.needs_review, 'รอตรวจ')}${stat(run.sources_failed, 'เว็บที่เข้าไม่ได้')}

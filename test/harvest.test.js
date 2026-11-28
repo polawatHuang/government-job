@@ -12,7 +12,8 @@ await useTestDb('harvest', {
 const { db } = await import('../server/db.js');
 const { createApp } = await import('../server/app.js');
 const { harvestLinks, crawlAuto } = await import('../server/services/scraper.js');
-const { CATALOG } = await import('../server/services/source-catalog.js');
+const { catalogRows } = await import('../server/services/source-catalog.js');
+const CATALOG = [...new Set(catalogRows().map((r) => r.url))];
 
 const realFetch = globalThis.fetch;
 let server;
@@ -113,6 +114,13 @@ test('one click: crawls every source, MiniMax picks links and reads the new noti
   }
   assert.equal(run.status, 'ok', JSON.stringify(run.log));
   assert.equal(run.sources_total, CATALOG.length + 1, 'starter catalog was added');
+  // Samut Prakan: the province's job-news hub and every agency with a website, crawled before the rest.
+  const { SAMUT_PRAKAN } = await import('../server/services/catalog-samutprakan.js');
+  assert.equal(run.province_total, SAMUT_PRAKAN.length + 1);
+  assert.equal(run.province_done, run.province_total);
+  const order = (await db('sources').where({ enabled: true }).whereIn('type', ['auto']).orderBy([{ column: 'priority', order: 'desc' }, { column: 'id' }]).select('province_code', 'priority'));
+  assert.equal(order[0].priority, 100, 'province job-news hub first');
+  assert.ok(order.slice(0, SAMUT_PRAKAN.length + 1).every((r) => r.province_code === '11'), 'all Samut Prakan agencies before national sites');
   assert.equal(run.sources_failed, CATALOG.length, 'offline sites are reported, not fatal');
   assert.equal(run.created, 2);
   assert.equal(run.published, 2);

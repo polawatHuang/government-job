@@ -121,21 +121,111 @@ async function pick(links, siteName, useAi) {
   return { notices: links.filter(noticeRule), hubs: links.filter(hubRule).slice(0, 3), ai: false };
 }
 
-/** Crawl an "auto" source: start page + up to 3 recruitment-section pages. */
+// ---------- feeds the agency publishes itself (more reliable than reading menus) ----------
+const RECENT_DAYS = 150;
+const SEARCH_TERMS = ['รับสมัคร', 'สอบแข่งขัน', 'คัดเลือก'];
+// Feed titles are clean, so a shorter title is fine here than for menu links.
+const feedRule = (l) => new RegExp(DEFAULT_INCLUDE).test(l.text) && !DEFAULT_EXCLUDE.test(l.text) && !EXCLUDE_URL.test(l.url) && l.text.length >= 12;
+
+/** The WordPress REST root and RSS feeds a page advertises in its <head>. */
+export function feedHints(html, baseUrl) {
+  const $ = cheerio.load(html);
+  const abs = (h) => { try { return h ? new URL(h, baseUrl).href : null; } catch { return null; } };
+  return {
+    wpApi: abs($('link[rel="https://api.w.org/"]').attr('href')),
+    rss: $('link[rel="alternate"][type*="rss"], link[rel="alternate"][type*="atom"]').map((_, el) => abs($(el).attr('href'))).get().filter(Boolean).slice(0, 2),
+  };
+}
+
+const wpUrl = (apiRoot, route, params) => {
+  const u = new URL(apiRoot);
+  if (u.searchParams.has('rest_route')) u.searchParams.set('rest_route', `/${route}`);
+  else u.pathname = `${u.pathname.replace(/\/?$/, '/')}${route}`;
+  for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+  return u.href;
+};
+const wpPostsUrl = (apiRoot, term) => {
+  const u = new URL(wpUrl(apiRoot, 'wp/v2/posts', {}));
+  u.searchParams.set('search', term);
+  u.searchParams.set('per_page', '30');
+  u.searchParams.set('_fields', 'link,title,date');
+  return u.href;
+};
+const plain = (html) => cheerio.load(`<p>${html || ''}</p>`)('p').text().replace(/\s+/g, ' ').trim();
+
+/** WordPress sites (many ministries and departments) answer a public post search. */
+export async function wordpressNotices(apiRoot) {
+  const out = new Map();
+  const since = Date.now() - RECENT_DAYS * 86400000;
+  for (const term of SEARCH_TERMS) {
+    let posts;
+    try { posts = JSON.parse((await politeFetch(wpPostsUrl(apiRoot, term), { accept: 'application/json' })).buffer.toString('utf8')); } catch { break; }
+    if (!Array.isArray(posts)) break;
+    for (const p of posts) {
+      const item = { text: plain(p.title?.rendered), url: p.link };
+      if (!item.url || !item.text || (p.date && Date.parse(p.date) < since)) continue;
+      if (feedRule(item)) out.set(item.url, item);
+    }
+  }
+  return [...out.values()];
+}
+
+/** Every recent post in one WordPress category (e.g. a province's "ข่าวสมัครงาน" section). */
+export async function wordpressCategory(apiRoot, slug) {
+  const cats = JSON.parse((await politeFetch(wpUrl(apiRoot, 'wp/v2/categories', { slug, _fields: 'id' }), { accept: 'application/json' })).buffer.toString('utf8'));
+  if (!Array.isArray(cats) || !cats[0]?.id) return [];
+  const since = Date.now() - RECENT_DAYS * 86400000;
+  const posts = JSON.parse((await politeFetch(wpUrl(apiRoot, 'wp/v2/posts', { categories: String(cats[0].id), per_page: '60', _fields: 'link,title,date' }), { accept: 'application/json' })).buffer.toString('utf8'));
+  if (!Array.isArray(posts)) return [];
+  // Everything in a jobs category counts; only results/procurement/cancellations are dropped.
+  return posts.map((p) => ({ text: plain(p.title?.rendered), url: p.link, date: p.date }))
+    .filter((l) => l.url && l.text && !(l.date && Date.parse(l.date) < since) && !DEFAULT_EXCLUDE.test(l.text) && !EXCLUDE_URL.test(l.url));
+}
+
+async function rssNotices(feeds) {
+  const out = [];
+  for (const f of feeds) {
+    try {
+      const { buffer } = await politeFetch(f, { accept: 'application/rss+xml, application/xml' });
+      for (const it of parseRss(buffer.toString('utf8'), { maxItems: 50 })) {
+        const item = { text: it.title, url: it.url };
+        if (feedRule(item)) out.push(item);
+      }
+    } catch { /* feed missing or blocked */ }
+  }
+  return out;
+}
+
+/**
+ * Crawl an "auto" source:
+ *  1. the agency's own feeds: WordPress post search and RSS (clean titles + dates)
+ *  2. the page itself + up to 3 recruitment-section pages (MiniMax picks the notices)
+ */
 export async function crawlAuto(source, { useAi = aiEnabled(), maxItems = 40 } = {}) {
   const start = await politeFetch(source.url, { accept: 'text/html' });
-  const first = await pick(harvestLinks(start.buffer.toString('utf8'), start.finalUrl), source.name, useAi);
-  const notices = new Map(first.notices.map((l) => [l.url, l]));
+  const html = start.buffer.toString('utf8');
+  const notices = new Map();
+  const add = (list, via) => { for (const l of list) if (!notices.has(l.url)) notices.set(l.url, { ...l, via }); };
+
+  const hints = feedHints(html, start.finalUrl);
+  const category = decodeURIComponent(new URL(start.finalUrl).pathname).match(/\/category\/([^/]+)\/?$/)?.[1];
+  if (hints.wpApi && category) add(await wordpressCategory(hints.wpApi, encodeURIComponent(category).toLowerCase()).catch(() => []), 'category');
+  if (hints.wpApi) add(await wordpressNotices(hints.wpApi).catch(() => []), 'wordpress');
+  if (hints.rss.length) add(await rssNotices(hints.rss), 'rss');
+
+  const first = await pick(harvestLinks(html, start.finalUrl), source.name, useAi);
+  add(first.notices, 'page');
   for (const hub of first.hubs) {
     if (hub.url === start.finalUrl || notices.has(hub.url)) continue;
     try {
       const page = await politeFetch(hub.url, { accept: 'text/html' });
       if (!/html/i.test(page.contentType)) continue;
       const second = await pick(harvestLinks(page.buffer.toString('utf8'), page.finalUrl), source.name, useAi);
-      for (const l of second.notices) notices.set(l.url, l);
+      add(second.notices, 'section');
     } catch { /* one broken section should not stop the rest */ }
   }
-  return { items: [...notices.values()].slice(0, maxItems).map((l) => ({ title: l.text, url: l.url })), ai: first.ai };
+  const items = [...notices.values()].slice(0, maxItems);
+  return { items: items.map((l) => ({ title: l.text, url: l.url })), ai: first.ai, via: [...new Set(items.map((l) => l.via))] };
 }
 
 export function parseRss(xml, cfg) {

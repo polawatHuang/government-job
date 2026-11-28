@@ -27,10 +27,23 @@ export function parseRobots(txt, agent = '*') {
   return group ? group.rules.filter((r) => r.path) : [];
 }
 
-export function isAllowed(rules, pathname) {
+// robots.txt patterns support "*" (any characters) and a trailing "$" (end of URL), per RFC 9309.
+const patternCache = new Map();
+function robotsPattern(path) {
+  if (!patternCache.has(path)) {
+    const anchored = path.endsWith('$');
+    const body = (anchored ? path.slice(0, -1) : path).split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*');
+    patternCache.set(path, new RegExp(`^${body}${anchored ? '$' : ''}`));
+  }
+  return patternCache.get(path);
+}
+
+/** Longest matching rule wins; on a tie, Allow wins. `target` is the path plus query string. */
+export function isAllowed(rules, target) {
   let best = null;
   for (const r of rules) {
-    if (pathname.startsWith(r.path) && (!best || r.path.length > best.path.length)) best = r;
+    if (!robotsPattern(r.path).test(target)) continue;
+    if (!best || r.path.length > best.path.length || (r.path.length === best.path.length && r.allow)) best = r;
   }
   return !best || best.allow;
 }
@@ -45,7 +58,7 @@ async function robotsAllows(url) {
     } catch { /* unreachable robots.txt => no rules */ }
     robotsCache.set(u.origin, rules);
   }
-  return isAllowed(robotsCache.get(u.origin), u.pathname);
+  return isAllowed(robotsCache.get(u.origin), u.pathname + u.search);
 }
 
 /** Fetch a URL politely. Returns { buffer, contentType, finalUrl }. */

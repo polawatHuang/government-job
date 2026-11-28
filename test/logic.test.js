@@ -65,6 +65,15 @@ test('robots.txt parsing honours the most specific rule', () => {
   assert.deepEqual(parseRobots('User-agency: Bingbot\nDisallow: /'), []); // malformed -> no rules
 });
 
+test('robots.txt wildcards and "$" anchors are honoured; "allow only named bots" blocks us', () => {
+  const rules = parseRobots('User-agent: *\nDisallow: /*.pdf$\nDisallow: /private\nAllow: /private/jobs', 'GovJobBot');
+  assert.equal(isAllowed(rules, '/files/notice.pdf'), false);
+  assert.equal(isAllowed(rules, '/private/jobs/1'), true);
+  assert.equal(isAllowed(rules, '/news?id=1'), true);
+  const named = parseRobots('User-agent: Googlebot\nUser-agent: Bingbot\nAllow: /\n\nUser-Agent: *\nDisallow: /', 'GovJobBot');
+  assert.equal(isAllowed(named, '/'), false);
+});
+
 test('html list parser keeps recruitment notices only', () => {
   const html = `<ul>
     <li class="n"><a href="/a.pdf">ประกาศรับสมัครสอบแข่งขันเพื่อบรรจุ</a></li>

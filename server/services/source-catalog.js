@@ -3,6 +3,7 @@
 // "รับสมัครงาน" section, and (with MiniMax) picks out the individual recruitment notices.
 // Admins can add, disable or delete any of them in the แหล่งข้อมูล tab.
 import { db } from '../db.js';
+import { SAMUT_PRAKAN, SAMUT_PRAKAN_HUB, SAMUT_PRAKAN_PROVINCE } from './catalog-samutprakan.js';
 
 export const CATALOG = [
   // Central job hubs
@@ -49,11 +50,36 @@ export const CATALOG = [
   ['ธนาคารแห่งประเทศไทย', 'https://www.bot.or.th/'],
 ];
 
-/** Add catalog sites that are not yet sources (matched by URL). Returns how many were added. */
+// Crawl order: the Samut Prakan job-news hub first, then every Samut Prakan agency, then the rest.
+export const PRIORITY = { hub: 100, samutprakan: 50, national: 0 };
+
+/** Every catalog entry as a source row. */
+export function catalogRows() {
+  const row = (name, url, priority, province = null, extra = {}) => ({
+    name: name.slice(0, 191), url, type: 'auto', enabled: true, priority, province_code: province,
+    config: JSON.stringify({ catalog: true, ...extra }),
+  });
+  return [
+    row(SAMUT_PRAKAN_HUB[0], SAMUT_PRAKAN_HUB[1], PRIORITY.hub, SAMUT_PRAKAN_PROVINCE, { group: 'จังหวัดสมุทรปราการ' }),
+    ...SAMUT_PRAKAN.map(([name, url, group]) => row(name, url, PRIORITY.samutprakan, SAMUT_PRAKAN_PROVINCE, { group })),
+    ...CATALOG.map(([name, url]) => row(name, url, PRIORITY.national)),
+  ];
+}
+
+/** Add catalog sites that are not yet sources (matched by URL) and keep catalog priorities current. */
 export async function ensureCatalog() {
-  const have = new Set((await db('sources').select('url')).map((r) => r.url));
-  const rows = CATALOG.filter(([, url]) => !have.has(url))
-    .map(([name, url]) => ({ name, url, type: 'auto', config: JSON.stringify({ catalog: true }), enabled: true }));
-  if (rows.length) await db('sources').insert(rows);
-  return rows.length;
+  const existing = new Map((await db('sources').select('id', 'url', 'priority', 'province_code')).map((r) => [r.url, r]));
+  const add = [];
+  const seen = new Set();
+  for (const r of catalogRows()) {
+    if (seen.has(r.url)) continue;
+    seen.add(r.url);
+    const have = existing.get(r.url);
+    if (!have) add.push(r);
+    else if (have.priority !== r.priority || (r.province_code && have.province_code !== r.province_code)) {
+      await db('sources').where({ id: have.id }).update({ priority: r.priority, province_code: r.province_code });
+    }
+  }
+  for (let i = 0; i < add.length; i += 50) await db('sources').insert(add.slice(i, i + 50));
+  return add.length;
 }

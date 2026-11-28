@@ -161,6 +161,11 @@ export async function processPosting(id) {
       schema: ExtractionSchema,
       maxTokens: 4000,
     });
+    // A provincial source (e.g. a Samut Prakan municipality) implies the province when the notice does not say.
+    if (!data.province_code && posting.source_id) {
+      const src = await db('sources').where({ id: posting.source_id }).first('province_code').catch(() => null);
+      if (src?.province_code) data.province_code = src.province_code;
+    }
     return await applyExtraction(id, data);
   } catch (e) {
     await db('job_postings').where({ id }).update({ status: 'error', error: String(e.message).slice(0, 500), updated_at: now() });

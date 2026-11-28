@@ -11,7 +11,7 @@ import { ensureCatalog } from './source-catalog.js';
 
 const JOB = 'harvest';
 const LOCK = 'scrape'; // shared with the cron so the two never run together
-const CONCURRENCY = 6; // different agencies in parallel; each host is still rate-limited
+const CONCURRENCY = 8; // different agencies in parallel; each host is still rate-limited
 const SITE_TIMEOUT_MS = 120_000;
 const HEARTBEAT_STALE_MS = 4 * 60_000; // no progress saved for this long = the server process stopped
 const AI_LIMIT = Number(process.env.HARVEST_AI_LIMIT || 60);
@@ -24,6 +24,18 @@ function parse(row) {
   let p = {};
   try { p = JSON.parse(row.message || '{}'); } catch { p = { log: [String(row.message || '')] }; }
   return { id: row.id, status: row.status, started_at: row.started_at, finished_at: row.finished_at, ...p };
+}
+
+/** Plain-language reason a site could not be read. */
+export function explainFailure(message, source = {}) {
+  const m = String(message);
+  const viaHub = source.province_code === '11' ? ' (ประกาศของหน่วยงานนี้จะมาทางข่าวสมัครงานของจังหวัดแทน)' : '';
+  if (/robots\.txt/.test(m)) return `🚫 เว็บไม่อนุญาตให้บอทอัตโนมัติเข้า (robots.txt)${viaHub}`;
+  if (/HTTP (401|403|302|429)/.test(m)) return `🛡 เว็บปิดกั้นการเข้าถึงอัตโนมัติ${viaHub}`;
+  if (/HTTP 404/.test(m)) return '❓ ไม่พบหน้าเว็บ (ที่อยู่อาจเปลี่ยน แก้ได้ที่แท็บแหล่งข้อมูล)';
+  if (/HTTP 5\d\d|fetch failed|ENOTFOUND|ECONN|timeout|TimeoutError|aborted/i.test(m)) return '📡 เว็บไม่ตอบสนองตอนนี้ (ลองใหม่รอบหน้า)';
+  if (/นานเกินไป/.test(m)) return '⏱ ใช้เวลานานเกินไป ข้ามไปก่อน';
+  return m.slice(0, 120);
 }
 
 export async function harvestStatus() {
@@ -80,8 +92,11 @@ export async function startHarvest(userId, { aiLimit = AI_LIMIT } = {}) {
     try {
       const added = await ensureCatalog();
       if (added) log(`เพิ่มแหล่งข้อมูลหน่วยงานรัฐ ${added} แห่ง`);
-      const sources = await db('sources').where({ enabled: true }).whereIn('type', ['html', 'rss', 'auto']).orderBy('id');
+      const sources = await db('sources').where({ enabled: true }).whereIn('type', ['html', 'rss', 'auto']).orderBy([{ column: 'priority', order: 'desc' }, { column: 'id' }]);
       p.sources_total = sources.length;
+      p.province_total = sources.filter((s) => s.province_code === '11').length;
+      p.province_done = 0;
+      log(`ดึงหน่วยงานในจังหวัดสมุทรปราการก่อน ${p.province_total} แห่ง แล้วตามด้วยหน่วยงานทั่วประเทศ`);
       p.phase = 'crawl';
       await save();
 
@@ -104,10 +119,11 @@ export async function startHarvest(userId, { aiLimit = AI_LIMIT } = {}) {
             log(`✓ ${s.name}: พบ ${r.found} ใหม่ ${r.created}`);
           } catch (e) {
             p.sources_failed++;
-            await db('sources').where({ id: s.id }).update({ last_run_at: now(), last_status: `error: ${String(e.message).slice(0, 400)}` });
-            log(`✗ ${s.name}: ${String(e.message).slice(0, 120)}`);
+            await db('sources').where({ id: s.id }).update({ last_run_at: now(), last_status: `error: ${explainFailure(e.message, s)}`.slice(0, 500) });
+            log(`✗ ${s.name}: ${explainFailure(e.message, s)}`);
           }
           p.sources_done++;
+          if (s.province_code === '11') p.province_done++;
           p.current = (p.current || []).filter((n) => n !== s.name);
           await save();
         }
@@ -118,7 +134,9 @@ export async function startHarvest(userId, { aiLimit = AI_LIMIT } = {}) {
       if (!aiEnabled()) {
         log('ยังไม่ได้ตั้ง MiniMax API Key ประกาศใหม่จึงรอ AI อ่านอยู่ (ตั้งค่าได้ที่แท็บ 🔑 ตั้งค่า API)');
       } else {
-        const pending = await db('job_postings').where({ status: 'pending' }).orderBy('id', 'desc').limit(aiLimit).select('id', 'title');
+        // Samut Prakan notices are read first, then the newest of the rest.
+        const pending = await db('job_postings as j').leftJoin('sources as s', 's.id', 'j.source_id').where('j.status', 'pending')
+          .orderByRaw('COALESCE(s.priority, 0) DESC').orderBy('j.id', 'desc').limit(aiLimit).select('j.id', 'j.title');
         p.phase = 'ai';
         p.to_process = pending.length;
         await save();
