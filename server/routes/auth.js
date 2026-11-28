@@ -53,6 +53,11 @@ r.post('/login', authLimiter, ah(async (req, res) => {
   const user = await db('users').where({ email }).first();
   if (user && !hasPassword(user.password_hash)) throw new HttpError(401, 'บัญชีนี้สมัครด้วย LINE กด "เข้าสู่ระบบด้วย LINE" หรือกด "ลืมรหัสผ่าน" เพื่อตั้งรหัสผ่าน', 'use_line');
   if (!user || !(await bcrypt.compare(password, user.password_hash))) throw new HttpError(401, 'อีเมลหรือรหัสผ่านไม่ถูกต้อง', 'bad_credentials');
+  // ADMIN_EMAILS may be set after the account exists: apply it on login (verified inbox, or no mail at all).
+  if (user.role !== 'admin' && config.adminEmails.includes(user.email) && (user.email_verified_at || !mailEnabled())) {
+    await db('users').where({ id: user.id }).update({ role: 'admin' });
+    user.role = 'admin';
+  }
   await createSession(res, user.id);
   const profile = await db('user_profiles').where({ user_id: user.id }).first('onboarded_at');
   ok(res, { id: user.id, email: user.email, display_name: user.display_name, role: user.role, onboarded: Boolean(profile?.onboarded_at) });

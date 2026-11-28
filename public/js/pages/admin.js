@@ -1,8 +1,19 @@
 import { $, $$, api, esc, getMe, getMeta, thDate, toast } from '../lib.js';
 
 const me = await getMe();
-if (me?.role !== 'admin') {
-  $('#main').innerHTML = '<div class="empty card" style="margin-top:24px"><div class="empty__art">🔒</div><h2>สำหรับผู้ดูแลระบบเท่านั้น</h2></div>';
+if (!me) {
+  // Admins sign in on the normal login page and come straight back here.
+  location.replace(`/auth.html?next=${encodeURIComponent('/admin.html')}`);
+  await new Promise(() => {});
+}
+if (me.role !== 'admin') {
+  $('#main').innerHTML = `<div class="empty card" style="margin-top:24px;text-align:center">
+    <div class="empty__art">🔒</div>
+    <h2 style="text-align:center">สำหรับผู้ดูแลระบบเท่านั้น</h2>
+    <p class="muted">คุณเข้าสู่ระบบด้วย <b>${esc(me.email || me.display_name || '')}</b> ซึ่งยังไม่มีสิทธิ์ผู้ดูแลระบบ</p>
+    <p class="small muted" style="max-width:34em;margin:0 auto 16px">ถ้าคุณเป็นผู้ดูแลระบบ ให้ใส่อีเมลนี้ใน <code>ADMIN_EMAILS</code> ของไฟล์ .env แล้วรีสตาร์ตแอป จากนั้นออกจากระบบแล้วเข้าใหม่ (ถ้าตั้ง SMTP ไว้ ต้องยืนยันอีเมลก่อน)</p>
+    <a class="btn btn--primary" href="/">กลับหน้าแรก</a>
+  </div>`;
   await new Promise(() => {});
 }
 const meta = await getMeta();

@@ -94,6 +94,17 @@ test('ADMIN_EMAILS grants admin only after the email is verified', async () => {
   assert.equal((await b.req('GET', '/api/auth/me')).json.data.role, 'admin');
 });
 
+test('logging in applies ADMIN_EMAILS to an existing verified account', async () => {
+  await db('users').where({ email: 'boss@example.test' }).update({ role: 'user' }); // as if listed after signing up
+  const r = await new Browser().req('POST', '/api/auth/login', { email: 'boss@example.test', password: 'pass-12345' });
+  assert.equal(r.json.data.role, 'admin');
+  // An unverified account on a site that sends mail stays a normal user.
+  await db('users').where({ email: 'boss@example.test' }).update({ role: 'user', email_verified_at: null });
+  const r2 = await new Browser().req('POST', '/api/auth/login', { email: 'boss@example.test', password: 'pass-12345' });
+  assert.equal(r2.json.data.role, 'user');
+  await db('users').where({ email: 'boss@example.test' }).update({ role: 'admin', email_verified_at: new Date() });
+});
+
 test('forgot password: same answer for unknown emails, reset signs out everywhere, token is single-use', async () => {
   const other = new Browser();
   await other.req('POST', '/api/auth/login', { email: 'a@example.test', password: 'pass-12345' });
