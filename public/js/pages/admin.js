@@ -575,6 +575,7 @@ function renderHarvest(run) {
         <span class="muted">· ${pct}% · เริ่ม ${esc(String(run.started_at || '').slice(0, 16))}</span></p>
       ${running ? '<button type="button" class="btn btn--ghost btn--sm" id="harvest-stop">⏹ หยุด</button>' : run.waiting && run.ai ? `<button type="button" class="btn btn--primary btn--sm" id="harvest-ai">✦ ให้ AI อ่านประกาศที่รอ (${Number(run.waiting).toLocaleString('th-TH')})</button>` : ''}
     </div>
+    ${!running && run.status === 'error' && run.log?.length ? `<p class="harvest__error">⚠ ${esc(run.log.at(-1))}</p>` : ''}
     ${running && run.current?.length ? `<p class="small muted harvest__current"><span class="spin spin--dark"></span> กำลังเข้า: ${run.current.map(esc).join(' · ')}</p>` : ''}
     <div class="harvest__stats">
       ${run.province_total ? stat(`${run.province_done || 0}/${run.province_total}`, '📍 หน่วยงานสมุทรปราการ') : ''}
@@ -585,7 +586,7 @@ function renderHarvest(run) {
       ${run.errors ? stat(run.errors, '⚠ AI อ่านไม่สำเร็จ') : ''}${stat(run.needs_review, 'รอตรวจ')}${stat(run.sources_failed, 'เว็บที่เข้าไม่ได้')}
     </div>
     ${run.ai ? '' : '<p class="small" style="color:var(--warn)">ยังไม่ได้ตั้ง MiniMax API Key: ระบบใช้การคัดลิงก์ด้วยคีย์เวิร์ด และประกาศใหม่จะรอ AI อ่าน ตั้งค่าได้ที่แท็บ 🔑 ตั้งค่า API</p>'}
-    <details class="harvest__log"${running ? ' open' : ''}><summary class="small">บันทึกการทำงาน</summary>
+    <details class="harvest__log"${running || run.status === 'error' ? ' open' : ''}><summary class="small">บันทึกการทำงาน</summary>
       <pre>${esc((run.log || []).slice().reverse().join('\n'))}</pre></details>`;
 }
 
