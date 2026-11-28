@@ -566,21 +566,23 @@ function renderHarvest(run) {
   if (!run) { el.innerHTML = ''; return; }
   const crawlPct = run.sources_total ? run.sources_done / run.sources_total : 0;
   const aiPct = run.to_process ? run.processed / run.to_process : 1;
-  const pct = run.phase === 'done' ? 100 : Math.round((run.phase === 'ai' ? 0.5 + aiPct * 0.5 : crawlPct * (run.ai ? 0.5 : 1)) * 100);
+  const pct = run.phase === 'done' ? 100 : Math.round((run.mode === 'ai' ? aiPct : run.phase === 'ai' ? 0.5 + aiPct * 0.5 : crawlPct * (run.ai ? 0.5 : 1)) * 100);
   const stat = (v, k) => `<div class="harvest__stat"><strong>${typeof v === 'string' ? esc(v) : Number(v || 0).toLocaleString('th-TH')}</strong><span>${k}</span></div>`;
   el.innerHTML = `
     <div class="harvest__bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
     <div class="harvest__now">
       <p class="small" style="margin:0"><strong>${running ? PHASES[run.phase] || '' : run.status === 'ok' ? '✅ รอบล่าสุดเสร็จแล้ว' : '⚠ รอบล่าสุดหยุดก่อนเสร็จ'}</strong>
         <span class="muted">· ${pct}% · เริ่ม ${esc(String(run.started_at || '').slice(0, 16))}</span></p>
-      ${running ? '<button type="button" class="btn btn--ghost btn--sm" id="harvest-stop">⏹ หยุด</button>' : ''}
+      ${running ? '<button type="button" class="btn btn--ghost btn--sm" id="harvest-stop">⏹ หยุด</button>' : run.waiting && run.ai ? `<button type="button" class="btn btn--primary btn--sm" id="harvest-ai">✦ ให้ AI อ่านประกาศที่รอ (${Number(run.waiting).toLocaleString('th-TH')})</button>` : ''}
     </div>
     ${running && run.current?.length ? `<p class="small muted harvest__current"><span class="spin spin--dark"></span> กำลังเข้า: ${run.current.map(esc).join(' · ')}</p>` : ''}
     <div class="harvest__stats">
       ${run.province_total ? stat(`${run.province_done || 0}/${run.province_total}`, '📍 หน่วยงานสมุทรปราการ') : ''}
       ${stat(run.sources_done, `เว็บที่เข้าแล้ว (จาก ${run.sources_total || 0})`)}
       ${stat(run.found, 'ลิงก์ประกาศที่พบ')}${stat(run.created, 'ประกาศใหม่')}
-      ${stat(run.published, 'เผยแพร่แล้ว')}${stat(run.needs_review, 'รอตรวจ')}${stat(run.sources_failed, 'เว็บที่เข้าไม่ได้')}
+      ${run.mode === 'ai' || run.phase === 'ai' || run.processed ? stat(`${run.processed || 0}/${run.to_process || 0}`, '✦ AI อ่านแล้ว') : ''}
+      ${stat(run.published, 'เผยแพร่แล้ว')}
+      ${run.errors ? stat(run.errors, '⚠ AI อ่านไม่สำเร็จ') : ''}${stat(run.needs_review, 'รอตรวจ')}${stat(run.sources_failed, 'เว็บที่เข้าไม่ได้')}
     </div>
     ${run.ai ? '' : '<p class="small" style="color:var(--warn)">ยังไม่ได้ตั้ง MiniMax API Key: ระบบใช้การคัดลิงก์ด้วยคีย์เวิร์ด และประกาศใหม่จะรอ AI อ่าน ตั้งค่าได้ที่แท็บ 🔑 ตั้งค่า API</p>'}
     <details class="harvest__log"${running ? ' open' : ''}><summary class="small">บันทึกการทำงาน</summary>
@@ -599,6 +601,10 @@ async function pollHarvest() {
 }
 
 $('#harvest-status').addEventListener('click', async (e) => {
+  if (e.target.closest('#harvest-ai')) {
+    try { renderHarvest(await api('/admin/harvest', { method: 'POST', body: { mode: 'ai' } })); pollHarvest.wasRunning = true; harvestTimer = setTimeout(pollHarvest, 1500); } catch (ex) { toast(ex.message, 'error'); }
+    return;
+  }
   if (!e.target.closest('#harvest-stop') || !confirm('หยุดการดึงประกาศรอบนี้? ประกาศที่พบแล้วจะยังอยู่ในระบบ')) return;
   try { renderHarvest(await api('/admin/harvest/stop', { method: 'POST' })); toast('หยุดแล้ว'); } catch (ex) { toast(ex.message, 'error'); }
 });

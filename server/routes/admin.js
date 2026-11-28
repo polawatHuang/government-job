@@ -5,7 +5,7 @@ import { ah, ok, HttpError } from '../middleware/http.js';
 import { requireAdmin, requireUser } from '../middleware/auth.js';
 import { enqueuePosting, processPosting, serializePosting, ExtractionSchema, applyExtraction } from '../services/postings.js';
 import { scrapeSource } from '../services/scraper.js';
-import { harvestStatus, startHarvest, stopHarvest } from '../services/harvest.js';
+import { harvestStatus, pendingCount, startHarvest, stopHarvest } from '../services/harvest.js';
 import { aiEnabled } from '../ai/minimax.js';
 import { parseJson, todayBangkok } from '../lib/util.js';
 import { generateQuestions, insertManualQuestion, QuestionInput, questionHash, verifyQuestion } from '../services/questions.js';
@@ -133,12 +133,12 @@ r.post('/sources/:id/run', ah(async (req, res) => {
 /** One-click nationwide harvest: starts in the background, poll GET for progress. */
 r.post('/harvest', ah(async (req, res) => {
   try {
-    const run = await startHarvest(req.user.id);
+    const run = await startHarvest(req.user.id, { mode: req.body?.mode === 'ai' ? 'ai' : 'full' });
     await audit(req, 'harvest_start', `run:${run.id}`);
     ok(res, run, 202);
   } catch (e) { throw new HttpError(e.status || 500, e.message, 'harvest_busy'); }
 }));
-r.get('/harvest', ah(async (_req, res) => ok(res, await harvestStatus())));
+r.get('/harvest', ah(async (_req, res) => { const run = await harvestStatus(); ok(res, run && { ...run, waiting: await pendingCount() }); }));
 r.post('/harvest/stop', ah(async (req, res) => { const run = await stopHarvest(req.user.id); await audit(req, 'harvest_stop', `run:${run?.id}`); ok(res, run); }));
 
 // --- question bank ---

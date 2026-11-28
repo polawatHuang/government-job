@@ -156,3 +156,25 @@ test('admin can stop a running harvest, and a stalled run is closed automaticall
   assert.equal((await call('POST', '/api/admin/harvest')).status, 202, 'can start again right away');
   for (let i = 0; i < 100 && (await call('GET', '/api/admin/harvest')).json.data.status === 'running'; i++) await new Promise((r) => setTimeout(r, 100));
 });
+
+test('"read the waiting notices" runs only the AI step, including earlier failures', async () => {
+  for (let i = 0; i < 100 && (await call('GET', '/api/admin/harvest')).json.data?.status === 'running'; i++) await new Promise((r) => setTimeout(r, 100));
+  await db('job_postings').insert([
+    { slug: 'w1', title: 'ประกาศรับสมัคร ค้างอยู่', source_url: 'https://agency.test/p/5', source_hash: 'wait-1', status: 'pending' },
+    { slug: 'w2', title: 'ประกาศรับสมัคร เคยพลาด', source_url: 'https://agency.test/p/6', source_hash: 'wait-2', status: 'error' },
+  ]);
+  assert.equal((await call('GET', '/api/admin/harvest')).json.data.waiting, 2);
+  const r = await realFetch(`${base}/api/admin/harvest`, { method: 'POST', headers: { Cookie: cookie, 'X-Requested-With': 'fetch', 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'ai' }) });
+  assert.equal(r.status, 202);
+  let run;
+  for (let i = 0; i < 200; i++) {
+    run = (await call('GET', '/api/admin/harvest')).json.data;
+    if (run.status !== 'running') break;
+    await new Promise((res) => setTimeout(res, 100));
+  }
+  assert.equal(run.mode, 'ai');
+  assert.equal(run.sources_done, 0, 'no sites were crawled');
+  assert.equal(run.processed, 2);
+  assert.equal(run.published, 2);
+  assert.equal(run.waiting, 0);
+});

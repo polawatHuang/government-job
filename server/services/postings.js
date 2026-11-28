@@ -128,8 +128,11 @@ export async function fetchPostingText(posting) {
     pdfUrl ||= page.pdfLinks.find((l) => /ประกาศ|รับสมัคร|สอบ/.test(l.text))?.url || page.pdfLinks[0]?.url || null;
   }
   if (pdfUrl && pdfUrl !== main.finalUrl) {
-    const pdf = await politeFetch(pdfUrl, { accept: 'application/pdf' });
-    if (isPdf(pdf.buffer, pdf.contentType)) { parts.push(await pdfToText(pdf.buffer)); await keep(pdf.buffer); }
+    // The attached PDF is a bonus: if the site forbids or fails it, the page text is still used.
+    try {
+      const pdf = await politeFetch(pdfUrl, { accept: 'application/pdf' });
+      if (isPdf(pdf.buffer, pdf.contentType)) { parts.push(await pdfToText(pdf.buffer)); await keep(pdf.buffer); }
+    } catch (e) { if (!parts.some(Boolean)) throw e; }
   }
   const text = parts.filter(Boolean).join('\n\n----\n\n');
   return { text, pdfUrl, title, pdfFile };
@@ -160,6 +163,8 @@ export async function processPosting(id) {
       messages: extractPostingMessages({ title, text: raw.text.slice(0, MAX_AI_CHARS), provinces }),
       schema: ExtractionSchema,
       maxTokens: 4000,
+      timeoutMs: 60_000,
+      attempts: 2,
     });
     // A provincial source (e.g. a Samut Prakan municipality) implies the province when the notice does not say.
     if (!data.province_code && posting.source_id) {
