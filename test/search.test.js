@@ -6,7 +6,8 @@ import { useTestDb } from './_testdb.js';
 
 await useTestDb('search', { MINIMAX_API_KEY: '' });
 const { db } = await import('../server/db.js');
-const { searchJobs } = await import('../server/services/search.js');
+const { searchJobs, resetSearchCache } = await import('../server/services/search.js');
+const { isMysql } = await import('../server/db.js');
 const { dashboardStats } = await import('../server/services/stats.js');
 const { PROVINCES } = await import('../db/seeds/provinces.js');
 const { DEMO_POSTINGS } = await import('../db/seeds/demo-postings.js');
@@ -63,4 +64,17 @@ test('dashboard aggregates', async () => {
   assert.ok(s.by_type.length >= 2);
   assert.ok(s.by_region.length >= 3);
   assert.ok(s.top_provinces[0].count >= 1);
+});
+
+test('without the ngram index (as on MariaDB), Thai search falls back to LIKE', { skip: !isMysql }, async () => {
+  await db.raw('ALTER TABLE job_postings DROP INDEX ft_job_search');
+  resetSearchCache();
+  try {
+    const r = await searchJobs({ q: 'คอมพิวเตอร์', status: 'all' });
+    assert.equal(r.total, 1);
+    assert.equal((await searchJobs({ q: 'สาธารณสุข', status: 'all' })).total, 2);
+  } finally {
+    await db.raw('ALTER TABLE job_postings ADD FULLTEXT ft_job_search (title, agency, ministry, position, location_text) WITH PARSER ngram');
+    resetSearchCache();
+  }
 });

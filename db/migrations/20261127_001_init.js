@@ -161,9 +161,13 @@ export async function up(knex) {
   });
 
   if (isMysql) {
-    await knex.raw(
-      'ALTER TABLE job_postings ADD FULLTEXT ft_job_search (title, agency, position, location_text) WITH PARSER ngram',
-    );
+    // Thai has no spaces, so only the ngram parser makes FULLTEXT useful. MariaDB has no ngram
+    // parser: skip the index there and search falls back to LIKE (see services/search.js).
+    try {
+      await knex.raw('ALTER TABLE job_postings ADD FULLTEXT ft_job_search (title, agency, position, location_text) WITH PARSER ngram');
+    } catch (e) {
+      console.warn('ngram FULLTEXT not available (MariaDB?): keyword search will use LIKE.', e.message);
+    }
   }
 }
 

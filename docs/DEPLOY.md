@@ -1,4 +1,31 @@
-# Deploy บน Atom hosting (cPanel + Node.js)
+# Deploy บน Atom hosting
+
+## แบบ Plesk (Websites & Domains → Node.js)
+| ช่อง | ค่าที่ถูกต้อง |
+|---|---|
+| Node.js Version | 22.x |
+| Application Root | โฟลเดอร์ที่ clone repo ไว้ (มี `package.json`, `server/`, `public/`) |
+| Document Root | `<application root>/public` |
+| Application Startup File | **`app.cjs`** (ไม่ใช่ `app.js` หรือ `server/index.js`: Passenger โหลดด้วย require() จึงต้องใช้ไฟล์ CommonJS ตัวนี้) |
+| Application Mode | production |
+
+ขั้นตอน:
+1. **Databases** → Add Database (จด host, ชื่อ DB, user, password)
+2. สร้างไฟล์ `.env` ใน Application Root (ดู `.env.example`) อย่างน้อย: `NODE_ENV=production`, `APP_URL=https://โดเมน`, `DB_CLIENT=mysql`, `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `SESSION_SECRET`, `SETTINGS_KEY` (หรือใส่ในแท็บ Environment ของ Plesk ซึ่งมีผลเหนือ .env)
+3. กด **NPM install**
+4. แท็บ **Run Node.js commands**: รัน `run migrate` → `run seed` → `run job:build`
+5. กด **Restart App** แล้วเปิดเว็บ สมัครด้วยอีเมลใน `ADMIN_EMAILS` → **Admin → 🔑 ตั้งค่า API** ใส่ key แล้วกดทดสอบทีละบริการ
+6. **Scheduled Tasks** (Cron) ของ Plesk: ใช้ node ของ Plesk เช่น `/opt/plesk/node/22/bin/node` (เช็ค path ในหน้า Node.js)
+   ```
+   cd /var/www/vhosts/<โดเมนหลัก>/<application root> && /opt/plesk/node/22/bin/node jobs/scrape.js && /opt/plesk/node/22/bin/node jobs/build-static.js
+   ```
+   และ `jobs/notify.js` ทุกชั่วโมง, `jobs/build-static.js` ทุกเช้า
+
+หมายเหตุ:
+- ถ้าเซิร์ฟเวอร์ใช้ **MariaDB** (ไม่มี ngram parser) ระบบจะข้ามดัชนี FULLTEXT ภาษาไทยอัตโนมัติ และค้นหาด้วย LIKE แทน (ทำงานได้ แต่ช้ากว่าเมื่อประกาศมีจำนวนมาก) ถ้าเลือกได้ใช้ MySQL 8 ดีกว่า
+- ไฟล์ใน `public/` Apache/nginx เสิร์ฟตรง ส่วน `.env` และ `storage/` อยู่นอก Document Root จึงไม่หลุดออกเว็บ
+
+## แบบ cPanel (Setup Node.js App)
 
 > ขั้นตอนนี้อิงจาก cPanel ที่มีเมนู **Setup Node.js App** (Phusion Passenger) ชื่อเมนูอาจต่างกันเล็กน้อยตามแพ็กเกจ
 > ก่อนเริ่มให้ตรวจกับผู้ให้บริการว่าแพ็กเกจรองรับ **Node.js 22**, **Cron Jobs** และ **MySQL/MariaDB 5.7+/10.3+** (ต้องใช้ ngram FULLTEXT)
@@ -19,7 +46,7 @@ cPanel → **Setup Node.js App** → Create Application
 | Application mode | Production |
 | Application root | `government-job` |
 | Application URL | โดเมนของคุณ |
-| Application startup file | `server/index.js` |
+| Application startup file | `app.cjs` |
 
 กด Create แล้วกด **Run NPM Install** (ติดตั้งเฉพาะ dependencies; `better-sqlite3` เป็น devDependency ไม่ถูกติดตั้ง)
 

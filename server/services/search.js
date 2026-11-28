@@ -21,7 +21,20 @@ export const SearchQuery = z.object({
   per_page: z.coerce.number().int().min(1).max(50).default(20),
 });
 
-function applyFilters(qb, f, today) {
+// Whether the ngram FULLTEXT index exists (MySQL yes, MariaDB no). Checked once per process.
+let fulltextReady;
+async function hasFulltext() {
+  if (!isMysql) return false;
+  if (fulltextReady === undefined) {
+    try {
+      const [rows] = await db.raw("SELECT 1 FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'job_postings' AND index_name = 'ft_job_search' LIMIT 1");
+      fulltextReady = rows.length > 0;
+    } catch { fulltextReady = false; }
+  }
+  return fulltextReady;
+}
+
+function applyFilters(qb, f, today, useFulltext) {
   qb.where('j.status', 'published');
   if (f.province) qb.where('j.province_code', f.province);
   if (f.region) qb.where('p.region', f.region);
@@ -43,7 +56,7 @@ function applyFilters(qb, f, today) {
 
   if (f.q) {
     const words = f.q.split(/\s+/).filter(Boolean).slice(0, 5);
-    if (isMysql && f.q.length >= 2) {
+    if (useFulltext && f.q.length >= 2) {
       qb.whereRaw('MATCH(j.title, j.agency, j.ministry, j.position, j.location_text) AGAINST (? IN BOOLEAN MODE)', [words.map((w) => `+"${w.replace(/["+\-<>()~*@]/g, '')}"`).join(' ')]);
     } else {
       for (const w of words) {
@@ -65,7 +78,7 @@ export async function searchJobs(filters) {
   const f = SearchQuery.parse(filters);
   const today = todayBangkok();
   const base = db('job_postings as j').leftJoin('provinces as p', 'p.code', 'j.province_code');
-  applyFilters(base, f, today);
+  applyFilters(base, f, today, await hasFulltext());
 
   const near = f.lat != null && f.lng != null;
   if (near) {
@@ -89,3 +102,6 @@ export async function searchJobs(filters) {
   const rows = await q.limit(f.per_page).offset((f.page - 1) * f.per_page);
   return { total: Number(total), page: f.page, per_page: f.per_page, items: rows.map((r) => serializePosting(r)) };
 }
+
+/** Tests only: forget the cached FULLTEXT check. */
+export function resetSearchCache() { fulltextReady = undefined; }
