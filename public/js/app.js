@@ -22,7 +22,7 @@ const TABS = NAV.filter(([, , , key]) => key !== 'dashboard');
 
 async function shell() {
   const page = document.body.dataset.page || '';
-  const SECTION = { 'exam-offline': 'exam', offline: 'home', job: 'jobs', 'exam-take': 'exam', tutor: 'exam', pricing: 'me', story: 'stories', 'story-new': 'stories' };
+  const SECTION = { interview: 'exam', 'exam-offline': 'exam', offline: 'home', job: 'jobs', 'exam-take': 'exam', tutor: 'exam', pricing: 'me', story: 'stories', 'story-new': 'stories' };
   const cur = (key) => (key === page || SECTION[page] === key ? ' aria-current="page"' : '');
   const header = $('#app-header');
   header.className = 'header';
@@ -114,7 +114,7 @@ await shell().catch(() => {});
 offlineBadge();
 bell();
 import('./fx.js').then((m) => m.initFx()).catch((e) => console.warn('fx', e));
-if (!['exam-take', 'tutor', 'exam-offline', 'story-new'].includes(document.body.dataset.page)) {
+if (!['exam-take', 'tutor', 'exam-offline', 'story-new', 'interview'].includes(document.body.dataset.page)) {
   import('./chatbot.js').then((m) => m.initChatbot()).catch((e) => console.warn('chatbot', e));
 }
 

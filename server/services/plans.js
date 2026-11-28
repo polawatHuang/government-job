@@ -4,7 +4,7 @@ import { todayBangkok } from '../lib/util.js';
 import { assertConsent } from './consent.js';
 
 /** Features that send the user's own input to the AI provider. */
-export const AI_FEATURES = new Set(['ask_posting', 'ai_eligibility', 'explain', 'tutor_message', 'smart_search', 'study_plan', 'story_polish', 'chatbot']);
+export const AI_FEATURES = new Set(['ask_posting', 'ai_eligibility', 'explain', 'tutor_message', 'smart_search', 'study_plan', 'story_polish', 'chatbot', 'khor_generate', 'interview']);
 
 const num = (k, d) => (process.env[k] ? Number(process.env[k]) : d);
 
@@ -12,11 +12,11 @@ const num = (k, d) => (process.env[k] ? Number(process.env[k]) : d);
 export const TIERS = {
   free: {
     name: 'Free',
-    limits: { ask_posting: 5, ai_eligibility: 3, explain: 5, tutor_message: 10, mock_exam: 1, category_quiz: 5, smart_search: 10, study_plan: 1, story_polish: 3, chatbot: 20 },
+    limits: { ask_posting: 5, ai_eligibility: 3, explain: 5, tutor_message: 10, mock_exam: 1, category_quiz: 5, smart_search: 10, study_plan: 1, story_polish: 3, chatbot: 20, khor_generate: 2, interview: 1 },
   },
   pro: {
     name: 'Pro',
-    limits: { ask_posting: 50, ai_eligibility: 30, explain: 100, tutor_message: 150, mock_exam: null, category_quiz: null, smart_search: 100, study_plan: 5, story_polish: 30, chatbot: 200 },
+    limits: { ask_posting: 50, ai_eligibility: 30, explain: 100, tutor_message: 150, mock_exam: null, category_quiz: null, smart_search: 100, study_plan: 5, story_polish: 30, chatbot: 200, khor_generate: 20, interview: 10 },
   },
 };
 
@@ -31,6 +31,8 @@ export const FEATURE_LABELS = {
   study_plan: 'AI จัดแผนอ่านหนังสือ',
   story_polish: 'AI ช่วยเกลาเรื่องเล่า',
   chatbot: 'ถาม น้องติด (AI ผู้ช่วย)',
+  khor_generate: 'AI สร้างแนวข้อสอบภาค ข. ชุดใหม่',
+  interview: 'ซ้อมสัมภาษณ์กับ AI',
 };
 
 /** Purchasable plans (all grant the "pro" tier for N days). */

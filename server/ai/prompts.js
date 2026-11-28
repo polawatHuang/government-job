@@ -289,3 +289,73 @@ export function legalDraftMessages({ lawName, text }) {
     { role: 'user', content: `กฎหมาย: ${lawName}\n\nตัวบท:\n${text}` },
   ];
 }
+
+// ---------------- ภาค ข. from a real posting & mock interview (ภาค ค.) ----------------
+
+export function khorQuestionsMessages({ posting, subjects, excerpt, count, avoid = [] }) {
+  return [
+    {
+      role: 'system',
+      content: `คุณคือผู้เชี่ยวชาญออกข้อสอบภาค ข. (ความรู้ความสามารถเฉพาะตำแหน่ง) สำหรับการสอบเข้ารับราชการไทย
+แต่งข้อสอบ "ใหม่" ที่เป็นต้นฉบับ ห้ามคัดลอกจากหนังสือหรือข้อสอบจริง
+- อิงหัวข้อ/วิชาที่ประกาศรับสมัครระบุไว้ และความรู้ที่ตำแหน่งนี้ต้องใช้จริงในงาน
+- ปรนัย 4 ตัวเลือก คำตอบถูกข้อเดียว ไม่กำกวม answer_index เริ่มที่ 0 กระจายตำแหน่งคำตอบ
+- เรื่องกฎหมาย ห้ามแต่งเลขมาตรา ปี พ.ศ. หรือชื่อกฎหมายที่ไม่แน่ใจ ถามที่หลักการแทน
+- explanation อธิบายวิธีคิดภาษาไทย 2-4 ประโยค
+- topic: หัวข้อสั้นๆ ที่ข้อนี้วัด (ตรงกับวิชาในประกาศถ้าเป็นไปได้)
+ตอบ JSON อย่างเดียว`,
+    },
+    {
+      role: 'user',
+      content: `ตำแหน่ง: ${posting.position || posting.title}
+หน่วยงาน: ${posting.agency || '-'}
+วิชา/หัวข้อที่สอบตามประกาศ: ${subjects.join(' · ') || 'ไม่ระบุ ให้ใช้ความรู้ที่ตำแหน่งนี้ต้องใช้'}
+คุณสมบัติ: ${posting.qualifications || '-'}
+ข้อความบางส่วนจากประกาศ:
+"""
+${excerpt}
+"""
+จำนวน: ${count} ข้อ (ระดับปานกลางถึงยาก)
+${avoid.length ? `หลีกเลี่ยงโจทย์ที่คล้าย:\n${avoid.slice(0, 20).map((s) => `- ${s.slice(0, 80)}`).join('\n')}` : ''}
+รูปแบบ: {"questions":[{"topic":"","stem":"","choices":["","","",""],"answer_index":0,"explanation":""}]}`,
+    },
+  ];
+}
+
+export function interviewPlanMessages({ position, agency, context, total }) {
+  return [
+    {
+      role: 'system',
+      content: `คุณคือคณะกรรมการสัมภาษณ์ (ภาค ค.) การสอบเข้ารับราชการไทย วางชุดคำถามสัมภาษณ์ ${total} ข้อ สำหรับตำแหน่งนี้
+ลำดับแนะนำ: แนะนำตัว → เหตุผลที่สมัครหน่วยงานนี้ → ความรู้/ทักษะในงาน → สถานการณ์จำลองที่เจอจริงในตำแหน่ง → จริยธรรม/การเป็นข้าราชการที่ดี
+คำถามต้องเจาะจงกับตำแหน่งและหน่วยงาน สุภาพแบบกรรมการจริง ภาษาไทย ข้อละ 1-2 ประโยค
+ตอบ JSON: {"questions":[{"focus":"แนะนำตัว|แรงจูงใจ|ความรู้ในงาน|สถานการณ์|จริยธรรม|อื่นๆ","question":""}]}`,
+    },
+    { role: 'user', content: `ตำแหน่ง: ${position}\nหน่วยงาน: ${agency || '-'}\n${context ? `ข้อมูลจากประกาศ:\n${context}` : ''}` },
+  ];
+}
+
+export function interviewFeedbackMessages({ position, agency, question, focus, answer }) {
+  return [
+    {
+      role: 'system',
+      content: `คุณคือโค้ชเตรียมสัมภาษณ์ราชการที่ใจดีแต่ตรงไปตรงมา ประเมินคำตอบของผู้สมัคร
+ให้คะแนน 1-5 ใน 4 ด้าน: content (ตอบตรงคำถาม มีสาระ), structure (เป็นลำดับ เช่น STAR), relevance (เชื่อมกับตำแหน่ง/หน่วยงาน), attitude (ทัศนคติ ความเป็นข้าราชการที่ดี)
+ตอบ JSON อย่างเดียว:
+{"scores":{"content":0,"structure":0,"relevance":0,"attitude":0},"strengths":["จุดดี 1-2 ข้อ"],"improve":["สิ่งที่ควรปรับ 1-2 ข้อ"],"better_answer":"ตัวอย่างโครงคำตอบที่ดีขึ้น 2-4 ประโยค ใช้ข้อมูลของผู้สมัครเอง ห้ามแต่งประสบการณ์ใหม่ให้"}
+ถ้าคำตอบสั้นมากหรือไม่ตอบคำถาม ให้คะแนนต่ำและแนะนำอย่างสร้างสรรค์`,
+    },
+    { role: 'user', content: `ตำแหน่ง: ${position} (${agency || '-'})\nประเด็นที่วัด: ${focus || '-'}\nคำถาม: ${question}\nคำตอบของผู้สมัคร: ${answer}` },
+  ];
+}
+
+export function interviewReportMessages({ position, agency, turns }) {
+  return [
+    {
+      role: 'system',
+      content: `สรุปผลการซ้อมสัมภาษณ์ราชการให้ผู้สมัคร ภาษาไทย ให้กำลังใจแต่จริงใจ
+ตอบ JSON: {"summary":"ภาพรวม 2-3 ประโยค","top_strengths":["3 ข้อ"],"top_improvements":["3 ข้อ ทำได้จริง"],"practice_next":"สิ่งที่ควรซ้อมต่อ 1 ประโยค"}`,
+    },
+    { role: 'user', content: `ตำแหน่ง: ${position} (${agency || '-'})\n${turns.map((t) => `ข้อ ${t.idx} [${t.focus}] ${t.question}\nตอบ: ${t.answer || '(ไม่ได้ตอบ)'}\nคะแนน: ${JSON.stringify(t.scores || {})}`).join('\n\n')}` },
+  ];
+}

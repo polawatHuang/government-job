@@ -30,6 +30,8 @@ export const BADGES = {
   missions_10: { icon: '📅', name: 'นักล่าภารกิจ', desc: 'ทำภารกิจรายวันสำเร็จ 10 ภารกิจ' },
   tutor_fan: { icon: '🤖', name: 'ศิษย์ครูติว', desc: 'คุยกับครูติว AI ครบ 20 ข้อความ' },
   storyteller: { icon: '🌟', name: 'แรงบันดาลใจ', desc: 'แชร์เรื่องเล่าการสอบติดให้ชุมชน' },
+  interview_first: { icon: '🎤', name: 'กล้าพูด', desc: 'ซ้อมสัมภาษณ์กับ AI ครบ 1 รอบ' },
+  interview_star: { icon: '🌠', name: 'ดาวห้องสัมภาษณ์', desc: 'ซ้อมสัมภาษณ์ได้คะแนน 80 ขึ้นไป' },
 };
 
 // ---------- streaks ----------

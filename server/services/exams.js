@@ -28,10 +28,11 @@ export const toOriginalIndex = (order, shownIndex) => order[shownIndex];
 
 const toSqlTime = (d) => d.toISOString().slice(0, 19).replace('T', ' ');
 
-async function pickQuestions({ categoryId, subject, count, excludeIds = [] }) {
+async function pickQuestions({ categoryId, subject, count, excludeIds = [], statuses = ['approved'] }) {
   const q = db('questions as q').join('exam_categories as c', 'c.id', 'q.category_id')
-    .where('q.status', 'approved').select('q.id');
+    .whereIn('q.status', statuses).select('q.id');
   if (categoryId) q.where('q.category_id', categoryId);
+  else q.whereNot('c.subject', 'khor'); // posting-specific ภาค ข. sets stay out of the general pool
   if (subject) q.where('c.subject', subject);
   if (excludeIds.length) q.whereNotIn('q.id', excludeIds);
   // Random sample in JS keeps it portable across MySQL/SQLite; the bank stays in the low thousands.
@@ -79,6 +80,9 @@ export async function createAttempt({ userId, mode, categoryId = null, count = 1
     }
     title = 'ข้อสอบเสมือนจริง (ฉบับย่อ)';
     timeLimit = Math.round((minutes * 60 * ids.length) / total); // scale time if the bank is still small
+  } else if (mode === 'khor') {
+    ids = await pickQuestions({ categoryId, count, statuses: ['approved', 'ai_verified'] });
+    title = category?.name_th || 'ภาค ข.';
   } else if (mode === 'review') {
     ids = await dueReviewIds(userId, count);
     title = 'ทบทวนข้อที่เคยผิด';
@@ -117,7 +121,7 @@ export async function attemptView(a) {
     const q = serializeQuestion(row);
     const ans = answers.get(qid);
     const shownChoices = order.map((o) => q.choices[o]);
-    const reveal = done || (a.mode === 'practice' && ans?.chosen_index != null) || (a.mode === 'review' && ans?.chosen_index != null);
+    const reveal = done || (['practice', 'review', 'khor'].includes(a.mode) && ans?.chosen_index != null);
     return {
       id: qid, category_name: row.category_name, subject: row.subject, difficulty: row.difficulty, stem: q.stem, choices: shownChoices,
       chosen: ans?.chosen_index != null ? order.indexOf(ans.chosen_index) : null,
@@ -150,7 +154,7 @@ export async function answerQuestion(a, { questionId, shownIndex, timeMs = null,
   if (isExpired(a)) throw Object.assign(new Error('หมดเวลาแล้ว'), { status: 409, code: 'expired' });
   const item = a.items.find((i) => i.qid === Number(questionId));
   if (!item) throw Object.assign(new Error('ไม่มีข้อนี้ในชุดข้อสอบ'), { status: 400 });
-  const instant = a.mode === 'practice' || a.mode === 'review';
+  const instant = a.mode === 'practice' || a.mode === 'review' || a.mode === 'khor';
   const existing = await db('attempt_answers').where({ attempt_id: a.id, question_id: item.qid }).first();
   if (instant && existing?.chosen_index != null && shownIndex != null) throw Object.assign(new Error('ตอบข้อนี้ไปแล้ว'), { status: 409 });
 
@@ -191,9 +195,10 @@ export async function submitAttempt(a) {
       if (ok) bucket[key].correct++;
       bucket[key].time_ms += ans?.time_ms || 0;
     }
-    // Practice/review answers already updated stats when answered.
-    if (a.mode !== 'practice' && a.mode !== 'review' && ans?.chosen_index != null) await updateStats(a.user_id, r.id, ok);
-    if (a.mode !== 'practice' && a.mode !== 'review' && ans?.chosen_index == null) {
+    // Instant-feedback modes already updated stats when answered.
+    const instantMode = ['practice', 'review', 'khor'].includes(a.mode);
+    if (!instantMode && ans?.chosen_index != null) await updateStats(a.user_id, r.id, ok);
+    if (!instantMode && ans?.chosen_index == null) {
       await db('attempt_answers').insert({ attempt_id: a.id, question_id: r.id, chosen_index: null, is_correct: false })
         .onConflict(['attempt_id', 'question_id']).merge();
     }
@@ -203,7 +208,7 @@ export async function submitAttempt(a) {
   // Timed answers are editable until submit, so XP for them is granted here, once.
   const game = { xp: 0, completed: [], badges: [], streak: null };
   const merge = (g) => { game.xp += g.xp; game.completed.push(...g.completed); game.badges.push(...g.badges); game.streak = g.streak ?? game.streak; };
-  if (a.mode !== 'practice' && a.mode !== 'review') {
+  if (!['practice', 'review', 'khor'].includes(a.mode)) {
     for (const r of rows) {
       const ans = answers.get(r.id);
       if (ans?.chosen_index != null) merge(await recordEvent(a.user_id, 'answer', { correct: ans.chosen_index === r.answer_index, category_id: r.category_id, mode: a.mode, ref: `q:${r.id}` }));

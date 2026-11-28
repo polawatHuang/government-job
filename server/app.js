@@ -17,6 +17,7 @@ import gameRoutes from './routes/game.js';
 import notificationRoutes from './routes/notifications.js';
 import storyRoutes from './routes/stories.js';
 import chatbotRoutes from './routes/chatbot.js';
+import interviewRoutes from './routes/interview.js';
 import lineRoutes, { lineWebhook } from './routes/line.js';
 import compression from 'compression';
 import { readImage } from './services/media.js';
@@ -66,6 +67,7 @@ export function createApp() {
   api.use('/notifications', notificationRoutes);
   api.use('/stories', storyRoutes);
   api.use('/chatbot', chatbotRoutes);
+  api.use('/interview', interviewRoutes);
   api.use('/line', lineRoutes);
   api.use('/', publicRoutes);
   api.use((_req, res) => res.status(404).json({ ok: false, error: { code: 'not_found', message: 'ไม่พบ API นี้' } }));

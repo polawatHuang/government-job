@@ -62,6 +62,7 @@ function drawQuestion() {
   $('#counter').textContent = `${idx + 1}/${A.questions.length}`;
   const revealed = q.correct != null;
   $('#qcard').innerHTML = `
+    ${A.mode === 'khor' && idx === 0 ? '<p class="small muted" style="margin:0 0 8px">✦ แนวข้อสอบที่ AI สร้างจากวิชาในประกาศ และให้ AI อีกตัวตรวจคำตอบแล้ว ยังไม่ผ่านผู้เชี่ยวชาญ เจอข้อผิดกด "แจ้งข้อผิด" ได้</p>' : ''}
     <div class="qcard__meta"><span class="chip">${esc(q.category_name)}</span><span class="chip">${'★'.repeat(q.difficulty)}${'☆'.repeat(3 - q.difficulty)}</span>
       ${instant ? '' : `<button class="chip chip--btn" id="flag" aria-pressed="${q.flagged}">${q.flagged ? '🚩 ทำเครื่องหมายแล้ว' : '🏳 ทำเครื่องหมาย'}</button>`}</div>
     <p class="qcard__stem">${esc(q.stem)}</p>
@@ -91,10 +92,17 @@ function feedbackHtml(q) {
     <div class="feedback__actions">
       <button class="btn btn--ghost btn--sm" data-explain="${q.id}"><span class="ai-badge">✦</span> อธิบายแบบง่ายกว่านี้</button>
       <a class="btn btn--ghost btn--sm" href="/tutor.html?question=${q.id}">🤖 ถามครูติว</a>
+      ${A.mode === 'khor' ? `<button class="btn btn--ghost btn--sm" data-report-q="${q.id}">🚩 แจ้งข้อผิด</button>` : ''}
     </div></div>`;
 }
 
 function bindFeedback(q) {
+  $('[data-report-q]', $('#qcard'))?.addEventListener('click', async (e) => {
+    const reason = prompt('ข้อนี้ผิดตรงไหน? (เช่น เฉลยผิด โจทย์กำกวม ข้อมูลไม่ถูกต้อง)');
+    if (!reason) return;
+    try { await api(`/exam/questions/${q.id}/report`, { method: 'POST', body: { reason } }); toast('ขอบคุณที่ช่วยตรวจ 🙏 ผู้ดูแลจะตรวจข้อนี้'); e.target.remove(); }
+    catch (err) { toast(err.message, 'error'); }
+  });
   $('[data-explain]', $('#qcard'))?.addEventListener('click', async (e) => {
     const btn = e.currentTarget;
     btn.disabled = true;

@@ -164,6 +164,33 @@ askForm.addEventListener('submit', (e) => {
 });
 $$('[data-ask-suggest] .chip').forEach((c) => c.addEventListener('click', () => ask(c.textContent)));
 
+// ---------- ภาค ข. practice from this posting ----------
+const khorBtn = document.querySelector('[data-action="khor"]');
+const khorStatusEl = document.querySelector('[data-khor-status]');
+let khor = null;
+api(`/exam/khor/${job.id}`).then((k) => {
+  khor = k;
+  if (k.usable >= 5) khorStatusEl.textContent = `มีแนวข้อสอบ ${k.usable} ข้อ ตรวจด้วย AI 2 รอบแล้ว พร้อมฝึก`;
+  else if (!k.ai_enabled) { khorStatusEl.textContent = 'ระบบ AI ยังไม่พร้อม'; khorBtn.disabled = true; }
+}).catch(() => {});
+khorBtn?.addEventListener('click', async () => {
+  if (!me) { location.href = loginUrl; return; }
+  khorBtn.disabled = true;
+  try {
+    if (!khor || khor.usable < 5) {
+      khorStatusEl.innerHTML = '<span class="ai-badge">✦ AI กำลังอ่านวิชาที่สอบ แต่งข้อสอบ และตรวจคำตอบ… (ประมาณ 1 นาที)</span>';
+      khor = await api(`/exam/khor/${job.id}/generate`, { method: 'POST' });
+      if (khor.usable < 1) throw new Error('ยังสร้างข้อสอบที่ผ่านการตรวจไม่ได้ ลองใหม่อีกครั้งนะ');
+    }
+    const { id } = await api('/exam/attempts', { method: 'POST', body: { mode: 'khor', posting_id: job.id, count: 10 } });
+    location.href = `/exam-take.html?id=${id}`;
+  } catch (e) {
+    if (!handleQuota(e)) toast(e.message, 'error');
+    khorStatusEl.textContent = 'AI สร้างจากวิชาที่ประกาศนี้สอบ';
+    khorBtn.disabled = false;
+  }
+});
+
 // ---------- in-page PDF viewer ----------
 document.querySelector('[data-action="view-pdf"]')?.addEventListener('click', async () => {
   const { openPdf } = await import('../pdfviewer.js');

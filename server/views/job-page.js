@@ -148,6 +148,18 @@ export function renderJobPage(p) {
         <button class="btn btn--ghost btn--sm btn--block" data-action="add-calendar">📅 เพิ่มลงปฏิทิน</button>
       </section>
 
+      <section class="card reveal prep-card" id="prep">
+        <h2>🎯 เตรียมสอบตำแหน่งนี้</h2>
+        <button class="prep-btn" data-action="khor">
+          <span class="prep-btn__icon">📝</span>
+          <span><strong>ฝึกแนวข้อสอบภาค ข.</strong><small data-khor-status>AI สร้างจากวิชาที่ประกาศนี้สอบ</small></span><span aria-hidden="true">→</span>
+        </button>
+        <a class="prep-btn" href="/interview.html?posting=${p.id}">
+          <span class="prep-btn__icon">🎤</span>
+          <span><strong>ซ้อมสัมภาษณ์ภาค ค. กับ AI</strong><small>กรรมการ AI ถามตรงตำแหน่ง ตอบด้วยเสียงได้</small></span><span aria-hidden="true">→</span>
+        </a>
+      </section>
+
       <section class="card ask reveal" id="ask">
         <header class="ai-card__head"><span class="ai-badge">✦ ถาม AI เกี่ยวกับประกาศนี้</span></header>
         <div class="ask__log" data-ask-log role="log" tabindex="0" aria-label="บทสนทนากับ AI">
