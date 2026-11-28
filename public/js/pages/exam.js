@@ -19,6 +19,14 @@ if (overview) {
 }
 
 // Subjects → categories with accuracy rings.
+// An empty bank should say so instead of showing buttons that do nothing.
+const bankTotal = categories.reduce((n, c) => n + c.question_count, 0);
+if (!bankTotal) {
+  $('#subjects').insertAdjacentHTML('beforebegin', `<div class="empty card reveal" style="margin-bottom:16px">
+    <div class="empty__art">🛠️</div><h2 style="text-align:center">กำลังเตรียมคลังข้อสอบ</h2>
+    <p class="muted" style="text-align:center">ตอนนี้ยังไม่มีข้อสอบให้ฝึก ทีมงานกำลังเพิ่มข้อสอบ กลับมาใหม่เร็วๆ นี้นะ</p>
+    ${me?.role === 'admin' ? '<p style="text-align:center"><a class="btn btn--primary" href="/admin.html#questions">✦ สร้างคลังข้อสอบด้วย AI (หน้า admin)</a></p>' : ''}</div>`);
+}
 $('#subjects').innerHTML = Object.entries(subjects).map(([key, s]) => {
   const cats = categories.filter((c) => c.subject === key);
   const total = cats.reduce((n, c) => n + c.question_count, 0);
@@ -30,10 +38,10 @@ $('#subjects').innerHTML = Object.entries(subjects).map(([key, s]) => {
       const color = acc == null ? 'var(--border-strong)' : acc >= passPercent ? 'var(--ok)' : acc >= 40 ? 'var(--warn)' : 'var(--danger)';
       return `<div class="cat reveal">
         <span class="cat__icon">${c.icon || '📝'}</span>
-        <div><div class="cat__name">${esc(c.name_th)}</div><div class="cat__meta">${c.question_count} ข้อ${st ? ` · ทำแล้ว ${st.seen}` : ''}</div></div>
+        <div><div class="cat__name">${esc(c.name_th)}</div><div class="cat__meta">${c.question_count ? `${c.question_count} ข้อ` : 'กำลังเพิ่มข้อสอบ'}${st ? ` · ทำแล้ว ${st.seen}` : ''}</div></div>
         <span class="cat__acc" style="--p:${acc ?? 0};--c:${color}" title="ความแม่นยำ"><span>${acc == null ? '–' : `${acc}%`}</span></span>
         <div class="cat__actions">
-          <button class="btn btn--ghost btn--sm" data-mode="practice" data-cat="${c.id}" ${c.question_count ? '' : 'disabled'}>ฝึก</button>
+          <button class="btn btn--ghost btn--sm" data-mode="practice" data-cat="${c.id}" ${c.question_count ? '' : 'disabled title="หมวดนี้ยังไม่มีข้อสอบ"'}>ฝึก</button>
           <button class="btn btn--ghost btn--sm" data-mode="category" data-cat="${c.id}" ${c.question_count >= 5 ? '' : 'disabled'}>⏱ จับเวลา</button>
         </div>
       </div>`;

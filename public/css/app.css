@@ -994,3 +994,4 @@ body.bot-open .bot-dock, .bot-dock[hidden], .bot-peek[hidden] { display: none; }
 .harvest__current { margin: 6px 0 0; }
 .spin--dark { border-color: color-mix(in srgb, var(--brand) 25%, transparent); border-top-color: var(--brand); width: 12px; height: 12px; margin-right: 4px; }
 .harvest__error { margin: 8px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--danger-bg); color: var(--danger); font-size: .88rem; font-weight: 600; }
+.qbank__controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; } .qbank__controls .select { width: auto; display: inline-block; padding: 6px 30px 6px 10px; }

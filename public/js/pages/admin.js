@@ -20,7 +20,8 @@ const meta = await getMeta();
 const body = $('#tab-body');
 const modal = $('#edit-modal');
 const editForm = $('#edit-form');
-let tab = 'needs_review';
+// admin.html#questions etc. opens that tab directly.
+let tab = ['questions', 'sources', 'settings', 'legal', 'payments', 'community', 'system'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'needs_review';
 
 const STATUS_CHIP = { needs_review: 'warn', pending: 'info', error: 'danger', published: 'ok', rejected: 'muted' };
 
@@ -169,9 +170,23 @@ async function renderQuestions() {
   const data = await api('/admin/questions', { query: { status: qStatus } });
   const c = data.counts;
   body.innerHTML = `
+    <section class="card harvest" id="qbank">
+      <div class="harvest__head">
+        <div>
+          <h2>🧠 สร้างคลังข้อสอบทุกหมวดด้วย AI</h2>
+          <p class="muted small">กดครั้งเดียว MiniMax จะแต่งข้อสอบให้ทุกหมวดจนครบตามจำนวนที่เลือก (ง่าย/กลาง/ยากคละกัน) แล้วให้ AI อีกรอบแก้โจทย์โดยไม่เห็นเฉลย ข้อที่ตอบตรงกันเปิดใช้ทันที ข้อที่ไม่ตรงไปอยู่ "รอตรวจ"</p>
+        </div>
+        <div class="qbank__controls">
+          <label class="small">จำนวนข้อต่อหมวด <select class="select" id="qbank-target"><option>10</option><option selected>20</option><option>40</option></select></label>
+          <label class="check small"><input type="checkbox" id="qbank-auto" checked><span>เปิดใช้ข้อที่ AI ตรวจผ่านทันที</span></label>
+          <button class="btn btn--primary btn--lg" id="qbank-btn">✦ สร้างคลังข้อสอบ</button>
+        </div>
+      </div>
+      <div id="qbank-status"></div>
+    </section>
     <div class="dash-grid">
       <section class="card">
-        <h2><span class="ai-badge">✦</span> สร้างข้อสอบด้วย AI</h2>
+        <h2><span class="ai-badge">✦</span> สร้างข้อสอบด้วย AI (ทีละหมวด)</h2>
         <p class="small muted">AI แต่งข้อสอบใหม่ แล้วให้ AI อีกรอบแก้โจทย์โดยไม่เห็นเฉลยเพื่อตรวจคำตอบ ทุกข้อต้องผ่านการอนุมัติจากผู้ดูแลก่อนเผยแพร่</p>
         <form id="gen-form" class="form-grid">
           <label class="field span-2"><span>หมวด</span><select class="select" name="category_id">${catOptions}</select></label>
@@ -225,6 +240,7 @@ async function renderQuestions() {
     toast(`อนุมัติ ${ids.length} ข้อแล้ว`);
     renderQuestions();
   });
+  bindQbank();
   $('#gen-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = e.target;
@@ -552,6 +568,52 @@ $('#add-form').addEventListener('submit', async (e) => {
   btn.disabled = false;
   btn.innerHTML = label;
 });
+
+// ---------------- one-click question bank ----------------
+let qbankTimer = 0;
+function renderQbank(run) {
+  const el = $('#qbank-status');
+  const btn = $('#qbank-btn');
+  if (!el || !btn) return;
+  const running = run?.status === 'running';
+  btn.disabled = running;
+  btn.innerHTML = running ? '<span class="spin"></span> กำลังสร้าง…' : '✦ สร้างคลังข้อสอบ';
+  if (!run) { el.innerHTML = ''; return; }
+  const pct = run.to_make ? Math.min(100, Math.round((run.created / run.to_make) * 100)) : 100;
+  const stat = (v, k) => `<div class="harvest__stat"><strong>${esc(String(v ?? 0))}</strong><span>${k}</span></div>`;
+  el.innerHTML = `
+    <div class="harvest__bar"><span style="width:${running ? pct : 100}%"></span></div>
+    <div class="harvest__now"><p class="small" style="margin:0"><strong>${running ? 'MiniMax กำลังแต่งและตรวจข้อสอบ' : run.status === 'ok' ? '✅ สร้างคลังข้อสอบเสร็จแล้ว' : '⚠ หยุดก่อนเสร็จ'}</strong> <span class="muted">· ${pct}%</span></p>
+      ${running ? '<button type="button" class="btn btn--ghost btn--sm" id="qbank-stop">⏹ หยุด</button>' : ''}</div>
+    ${running && run.current?.length ? `<p class="small muted harvest__current"><span class="spin spin--dark"></span> กำลังทำ: ${run.current.map(esc).join(' · ')}</p>` : ''}
+    <div class="harvest__stats">${stat(`${run.categories_done}/${run.categories_total}`, 'หมวดที่เสร็จ')}${stat(run.created, 'ข้อที่สร้าง')}${stat(run.approved, '✓ เปิดใช้ทันที')}${stat(run.review, 'รอตรวจ')}${run.failed ? stat(run.failed, '⚠ ครั้งที่ AI พลาด') : ''}</div>
+    <details class="harvest__log"${running ? ' open' : ''}><summary class="small">บันทึกการทำงาน</summary><pre>${esc((run.log || []).slice().reverse().join('\n'))}</pre></details>`;
+}
+async function pollQbank() {
+  clearTimeout(qbankTimer);
+  if (!$('#qbank-status')) return;
+  try {
+    const run = await api('/admin/questions/bank');
+    renderQbank(run);
+    if (run?.status === 'running') qbankTimer = setTimeout(pollQbank, 3000);
+    else if (pollQbank.wasRunning) { toast(`สร้างข้อสอบเสร็จ: ${run.created} ข้อ เปิดใช้ ${run.approved}`); categories = []; renderQuestions(); }
+    pollQbank.wasRunning = run?.status === 'running';
+  } catch (e) { console.warn('qbank', e); }
+}
+function bindQbank() {
+  $('#qbank-btn').addEventListener('click', async () => {
+    try {
+      renderQbank(await api('/admin/questions/bank', { method: 'POST', body: { target: Number($('#qbank-target').value), auto_approve: $('#qbank-auto').checked } }));
+      pollQbank.wasRunning = true;
+      qbankTimer = setTimeout(pollQbank, 2000);
+    } catch (ex) { toast(ex.message, 'error'); }
+  });
+  $('#qbank-status').addEventListener('click', async (e) => {
+    if (!e.target.closest('#qbank-stop')) return;
+    try { renderQbank(await api('/admin/questions/bank/stop', { method: 'POST' })); } catch (ex) { toast(ex.message, 'error'); }
+  });
+  pollQbank();
+}
 
 // ---------------- one-click nationwide harvest ----------------
 const PHASES = { prepare: 'เตรียมแหล่งข้อมูล', crawl: 'กำลังเข้าเว็บไซต์หน่วยงาน', ai: 'MiniMax กำลังอ่านและสรุปประกาศ', done: 'เสร็จแล้ว' };

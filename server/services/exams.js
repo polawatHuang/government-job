@@ -124,6 +124,7 @@ export async function attemptView(a) {
     const reveal = done || (['practice', 'review', 'khor'].includes(a.mode) && ans?.chosen_index != null);
     return {
       id: qid, category_name: row.category_name, subject: row.subject, difficulty: row.difficulty, stem: q.stem, choices: shownChoices,
+      ai_made: row.source_type === 'ai_generated',
       chosen: ans?.chosen_index != null ? order.indexOf(ans.chosen_index) : null,
       flagged: Boolean(ans?.flagged),
       ...(reveal ? { correct: order.indexOf(row.answer_index), is_correct: Boolean(ans?.is_correct), explanation: row.explanation } : {}),

@@ -6,6 +6,7 @@ import { requireAdmin, requireUser } from '../middleware/auth.js';
 import { enqueuePosting, processPosting, serializePosting, ExtractionSchema, applyExtraction } from '../services/postings.js';
 import { scrapeSource } from '../services/scraper.js';
 import { harvestStatus, pendingCount, startHarvest, stopHarvest } from '../services/harvest.js';
+import { qbankStatus, startQbank, stopQbank } from '../services/qbank.js';
 import { aiEnabled } from '../ai/minimax.js';
 import { parseJson, todayBangkok } from '../lib/util.js';
 import { generateQuestions, insertManualQuestion, QuestionInput, questionHash, verifyQuestion } from '../services/questions.js';
@@ -151,6 +152,18 @@ r.get('/questions', ah(async (req, res) => {
   const counts = Object.fromEntries((await db('questions').select('status').count({ n: 'id' }).groupBy('status')).map((x) => [x.status, Number(x.n)]));
   ok(res, { counts, items: (await q).map((x) => ({ ...x, choices: parseJson(x.choices, []) })) });
 }));
+
+/** One click: fill every category with AI-written, AI-checked questions (background, poll GET). */
+r.post('/questions/bank', ah(async (req, res) => {
+  const body = z.object({ target: z.coerce.number().int().min(5).max(100).default(20), auto_approve: z.boolean().default(true) }).parse(req.body || {});
+  try {
+    const run = await startQbank(req.user.id, { target: body.target, autoApprove: body.auto_approve });
+    await audit(req, 'qbank_start', `run:${run.id}`, { target: body.target, auto_approve: body.auto_approve });
+    ok(res, run, 202);
+  } catch (e) { throw new HttpError(e.status || 500, e.message, 'qbank_failed'); }
+}));
+r.get('/questions/bank', ah(async (_req, res) => ok(res, await qbankStatus())));
+r.post('/questions/bank/stop', ah(async (req, res) => ok(res, await stopQbank(req.user.id))));
 
 r.post('/questions/generate', ah(async (req, res) => {
   if (!aiEnabled()) throw new HttpError(503, 'ยังไม่ได้ตั้งค่า MINIMAX_API_KEY', 'ai_disabled');
