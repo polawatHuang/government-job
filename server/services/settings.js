@@ -44,6 +44,8 @@ export const SETTINGS = [
     { key: 'LINE_CHANNEL_SECRET', label: 'Channel Secret', secret: true },
     { key: 'LINE_CHANNEL_ACCESS_TOKEN', label: 'Channel Access Token', secret: true },
     { key: 'LINE_OA_ID', label: 'Basic ID', placeholder: '@xxxxxxx' },
+    { key: 'LINE_AI_REPLY', label: 'ให้ AI ตอบแชทใน LINE OA', placeholder: 'on', options: ['on', 'off'] },
+    { key: 'LINE_AI_DAILY_LIMIT', label: 'จำนวนคำถาม AI ต่อวัน (ผู้ที่ยังไม่เชื่อมบัญชี)', type: 'number', placeholder: '15' },
   ] },
   { group: 'line_login', title: 'LINE Login', icon: '🔐', fields: [
     { key: 'LINE_LOGIN_CHANNEL_ID', label: 'Channel ID' },

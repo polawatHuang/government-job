@@ -38,14 +38,14 @@ async function logUsage(entry) {
  * @param {number} [opts.maxTokens]
  * @param {string} [opts.effort] reasoning effort override
  */
-export async function chat({ purpose, messages, maxTokens = 2048, effort, timeoutMs = 90_000 }) {
+export async function chat({ purpose, messages, maxTokens = 2048, effort, timeoutMs = 90_000, model }) {
   if (!aiEnabled()) throw new AiError('ระบบ AI ยังไม่พร้อมใช้งาน (ผู้ดูแลยังไม่ได้ตั้งค่า MINIMAX_API_KEY)', { code: 'ai_disabled', status: 503 });
   if ((await tokensUsedToday()) >= config.minimax.dailyTokenBudget) {
     throw new AiError('ใช้ AI ครบงบประมาณของวันนี้แล้ว', { code: 'ai_budget', status: 429 });
   }
 
   const body = {
-    model: config.minimax.model,
+    model: model || config.minimax.model,
     messages,
     max_completion_tokens: maxTokens,
     reasoning_effort: effort || config.minimax.reasoningEffort,

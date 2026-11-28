@@ -346,6 +346,24 @@ function settingsField(f) {
   return `<label class="field"><span style="display:flex;justify-content:space-between;gap:8px">${esc(f.label)} <span class="chip chip--${tone}" style="font-size:.7rem">${label}</span></span>${input}
     ${f.source === 'db' ? `<button type="button" class="small" data-clear="${f.key}" style="justify-self:start;background:none;border:0;color:var(--muted);cursor:pointer;padding:0">↺ ล้างค่าที่ตั้งไว้ ใช้ค่าจาก .env แทน</button>` : ''}</label>`;
 }
+// Step-by-step LINE setup shown above the LINE settings (URLs use this site's address).
+const copyRow = (label, value) => `<div class="copy-row"><span class="small muted">${label}</span><code>${esc(value)}</code><button type="button" class="btn btn--ghost btn--sm" data-copy="${esc(value)}">คัดลอก</button></div>`;
+const LINE_HELP = {
+  line_oa: () => `<details class="setup-help"><summary>วิธีเชื่อม LINE OA + AI ตอบแชท</summary><ol class="small">
+    <li>สร้าง LINE Official Account แล้วเปิด Messaging API ที่ <a href="https://manager.line.biz" target="_blank" rel="noopener">LINE OA Manager</a> → ตั้งค่า → Messaging API</li>
+    <li>ที่ <a href="https://developers.line.biz/console/" target="_blank" rel="noopener">LINE Developers Console</a> เลือก channel ของ OA → แท็บ Messaging API → ใส่ Webhook URL ด้านล่าง กด Verify และเปิด Use webhook</li>
+    <li>คัดลอก Channel secret (แท็บ Basic settings) และกด Issue Channel access token (แท็บ Messaging API) มาใส่ช่องด้านล่าง</li>
+    <li>ใน LINE OA Manager → ตั้งค่าการตอบกลับ: ปิด "ข้อความตอบกลับอัตโนมัติ" และเปิด "Webhook" เพื่อให้น้องติด (MiniMax) ตอบแทน</li>
+    <li>กด "ทดสอบการเชื่อมต่อ" แล้วลองแอดเพื่อน OA และพิมพ์ถามได้เลย</li></ol>
+    ${copyRow('Webhook URL', `${location.origin}/webhooks/line`)}</details>`,
+  line_login: () => `<details class="setup-help"><summary>วิธีเปิด "เข้าสู่ระบบด้วย LINE"</summary><ol class="small">
+    <li>ที่ LINE Developers Console สร้าง channel ประเภท LINE Login ใน Provider เดียวกับ OA (เพื่อให้เชื่อมแจ้งเตือนได้อัตโนมัติ)</li>
+    <li>แท็บ LINE Login → ใส่ Callback URL ด้านล่าง และขอสิทธิ์ OpenID Connect → Email address permission</li>
+    <li>แท็บ Basic settings → Linked LINE Official Account เลือก OA ของคุณ (ผู้ใช้จะถูกชวนแอดเพื่อนตอนเข้าสู่ระบบ)</li>
+    <li>คัดลอก Channel ID และ Channel secret มาใส่ช่องด้านล่าง แล้วกด Publish channel ใน LINE Console</li></ol>
+    ${copyRow('Callback URL', `${location.origin}/auth/line/callback`)}</details>`,
+};
+
 async function renderSettings() {
   const groups = await api('/admin/settings');
   const tests = new Set(['minimax', 'slip2go', 'email', 'push', 'line_oa', 'line_login']);
@@ -354,6 +372,7 @@ async function renderSettings() {
       <div class="section__head" style="margin-bottom:8px"><h2 style="margin:0">${g.icon} ${esc(g.title)}</h2>
         ${tests.has(g.group) ? `<button type="button" class="btn btn--ghost btn--sm" data-test="${g.group}">ทดสอบการเชื่อมต่อ</button>` : ''}</div>
       <p class="small" data-result="${g.group}" style="min-height:1.2em;margin:0 0 8px"></p>
+      ${LINE_HELP[g.group]?.() || ''}
       ${g.fields.map(settingsField).join('')}
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn btn--primary btn--sm">บันทึก</button>
@@ -390,6 +409,9 @@ async function renderSettings() {
       out.style.color = r.ok ? 'var(--ok)' : 'var(--warn)';
     } catch (ex) { out.textContent = `⚠️ ${ex.message}`; out.style.color = 'var(--warn)'; }
     b.disabled = false;
+  }));
+  body.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy); toast('คัดลอกแล้ว'); } catch { prompt('คัดลอกค่านี้', b.dataset.copy); }
   }));
   $('#gen-vapid')?.addEventListener('click', async () => {
     if (!confirm('สร้างคีย์ Web Push ใหม่? เครื่องที่เคยเปิดแจ้งเตือนไว้จะต้องกดเปิดใหม่')) return;

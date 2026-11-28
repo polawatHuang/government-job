@@ -928,3 +928,8 @@ body.bot-open .bot-dock, .bot-dock[hidden], .bot-peek[hidden] { display: none; }
 .spin { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.5); border-top-color: #fff; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .btn--lg { padding: 14px 22px; font-size: 1.02rem; border-radius: 16px; }
+.setup-help { margin: 0 0 12px; padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, var(--brand) 6%, transparent); }
+.setup-help summary { cursor: pointer; font-weight: 600; font-size: .9rem; }
+.setup-help ol { padding-left: 1.2em; margin: 10px 0; display: grid; gap: 6px; }
+.copy-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.copy-row code { flex: 1; min-width: 0; overflow-wrap: anywhere; padding: 6px 10px; border-radius: 10px; background: var(--bg-elev); border: 1px solid var(--border); font-size: .8rem; }
