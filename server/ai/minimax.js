@@ -38,7 +38,7 @@ async function logUsage(entry) {
  * @param {number} [opts.maxTokens]
  * @param {string} [opts.effort] reasoning effort override
  */
-export async function chat({ purpose, messages, maxTokens = 2048, effort, timeoutMs = 90_000, model }) {
+export async function chat({ purpose, messages, maxTokens = 2048, effort, timeoutMs = 90_000, model, attempts = 3 }) {
   if (!aiEnabled()) throw new AiError('ระบบ AI ยังไม่พร้อมใช้งาน (ผู้ดูแลยังไม่ได้ตั้งค่า MINIMAX_API_KEY)', { code: 'ai_disabled', status: 503 });
   if ((await tokensUsedToday()) >= config.minimax.dailyTokenBudget) {
     throw new AiError('ใช้ AI ครบงบประมาณของวันนี้แล้ว', { code: 'ai_budget', status: 429 });
@@ -52,7 +52,7 @@ export async function chat({ purpose, messages, maxTokens = 2048, effort, timeou
   };
 
   let lastErr;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
     const started = Date.now();
     try {
       const res = await fetch(`${config.minimax.baseUrl}/chat/completions`, {
@@ -80,7 +80,7 @@ export async function chat({ purpose, messages, maxTokens = 2048, effort, timeou
       lastErr = e;
       const retry = e.retry ?? (e.name === 'TimeoutError' || e.name === 'TypeError');
       await logUsage({ purpose, model: body.model, ok: false, duration_ms: Date.now() - started, error: String(e.message).slice(0, 500) });
-      if (!retry || attempt === 2) break;
+      if (!retry || attempt === attempts - 1) break;
       await sleep(1000 * 2 ** attempt);
     }
   }
@@ -108,14 +108,14 @@ export function extractJson(text) {
 /**
  * Ask for JSON and validate with a zod schema. Retries once with the validation error.
  */
-export async function chatJson({ purpose, messages, schema, maxTokens = 3000, effort }) {
+export async function chatJson({ purpose, messages, schema, maxTokens = 3000, effort, model, timeoutMs, attempts, fixTries = 2 }) {
   let msgs = messages;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const { content } = await chat({ purpose, messages: msgs, maxTokens, effort });
+  for (let attempt = 0; attempt < fixTries; attempt++) {
+    const { content } = await chat({ purpose, messages: msgs, maxTokens, effort, model, timeoutMs, attempts });
     try {
       return schema.parse(extractJson(content));
     } catch (e) {
-      if (attempt === 1) throw new AiError(`ผลลัพธ์จาก AI ไม่ตรงรูปแบบ: ${String(e.message).slice(0, 300)}`);
+      if (attempt === fixTries - 1) throw new AiError(`ผลลัพธ์จาก AI ไม่ตรงรูปแบบ: ${String(e.message).slice(0, 300)}`);
       msgs = [
         ...messages,
         { role: 'assistant', content },

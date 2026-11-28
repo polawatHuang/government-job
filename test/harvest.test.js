@@ -126,3 +126,25 @@ test('only admins can start a harvest', async () => {
   const r = await realFetch(`${base}/api/admin/harvest`, { method: 'POST', headers: { 'X-Requested-With': 'fetch' } });
   assert.equal(r.status, 401);
 });
+
+test('admin can stop a running harvest, and a stalled run is closed automatically', async () => {
+  let release;
+  siteGate = new Promise((r) => { release = r; });
+  const start = await call('POST', '/api/admin/harvest');
+  assert.equal(start.json.data.status, 'running');
+  const stopped = await call('POST', '/api/admin/harvest/stop');
+  assert.equal(stopped.json.data.status, 'error');
+  assert.match(stopped.json.data.log.at(-1), /หยุดโดยผู้ดูแลระบบ/);
+  release();
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal((await call('GET', '/api/admin/harvest')).json.data.status, 'error', 'workers do not resurrect a stopped run');
+
+  // A run whose server process died: no heartbeat for minutes.
+  const msg = JSON.stringify({ phase: 'crawl', started_ms: Date.now() - 6 * 60000, heartbeat_ms: Date.now() - 5 * 60000, log: [] });
+  await db('cron_runs').insert({ job: 'harvest', status: 'running', message: msg });
+  const stale = (await call('GET', '/api/admin/harvest')).json.data;
+  assert.equal(stale.status, 'error');
+  assert.match(stale.log.at(-1), /หยุดกลางคัน/);
+  assert.equal((await call('POST', '/api/admin/harvest')).status, 202, 'can start again right away');
+  for (let i = 0; i < 100 && (await call('GET', '/api/admin/harvest')).json.data.status === 'running'; i++) await new Promise((r) => setTimeout(r, 100));
+});

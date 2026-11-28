@@ -5,7 +5,7 @@ import { ah, ok, HttpError } from '../middleware/http.js';
 import { requireAdmin, requireUser } from '../middleware/auth.js';
 import { enqueuePosting, processPosting, serializePosting, ExtractionSchema, applyExtraction } from '../services/postings.js';
 import { scrapeSource } from '../services/scraper.js';
-import { harvestStatus, startHarvest } from '../services/harvest.js';
+import { harvestStatus, startHarvest, stopHarvest } from '../services/harvest.js';
 import { aiEnabled } from '../ai/minimax.js';
 import { parseJson, todayBangkok } from '../lib/util.js';
 import { generateQuestions, insertManualQuestion, QuestionInput, questionHash, verifyQuestion } from '../services/questions.js';
@@ -139,6 +139,7 @@ r.post('/harvest', ah(async (req, res) => {
   } catch (e) { throw new HttpError(e.status || 500, e.message, 'harvest_busy'); }
 }));
 r.get('/harvest', ah(async (_req, res) => ok(res, await harvestStatus())));
+r.post('/harvest/stop', ah(async (req, res) => { const run = await stopHarvest(req.user.id); await audit(req, 'harvest_stop', `run:${run?.id}`); ok(res, run); }));
 
 // --- question bank ---
 r.get('/questions', ah(async (req, res) => {

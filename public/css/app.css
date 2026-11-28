@@ -990,3 +990,6 @@ body.bot-open .bot-dock, .bot-dock[hidden], .bot-peek[hidden] { display: none; }
 /* XP / level bars fill up with a glow when they appear */
 .fx-on .level .progress i, .fx-on .readiness .progress i { animation: growBar 1.3s cubic-bezier(.2,.9,.2,1) both; box-shadow: 0 0 14px rgba(168, 85, 247, .6); }
 @keyframes growBar { from { width: 0; } }
+.harvest__now { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.harvest__current { margin: 6px 0 0; }
+.spin--dark { border-color: color-mix(in srgb, var(--brand) 25%, transparent); border-top-color: var(--brand); width: 12px; height: 12px; margin-right: 4px; }

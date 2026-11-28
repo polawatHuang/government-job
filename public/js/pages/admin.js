@@ -570,8 +570,12 @@ function renderHarvest(run) {
   const stat = (v, k) => `<div class="harvest__stat"><strong>${Number(v || 0).toLocaleString('th-TH')}</strong><span>${k}</span></div>`;
   el.innerHTML = `
     <div class="harvest__bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
-    <p class="small"><strong>${running ? PHASES[run.phase] || '' : run.status === 'ok' ? '✅ รอบล่าสุดเสร็จแล้ว' : '⚠ รอบล่าสุดมีปัญหา'}</strong>
-      <span class="muted">· ${pct}% · เริ่ม ${esc(String(run.started_at || '').slice(0, 16))}</span></p>
+    <div class="harvest__now">
+      <p class="small" style="margin:0"><strong>${running ? PHASES[run.phase] || '' : run.status === 'ok' ? '✅ รอบล่าสุดเสร็จแล้ว' : '⚠ รอบล่าสุดหยุดก่อนเสร็จ'}</strong>
+        <span class="muted">· ${pct}% · เริ่ม ${esc(String(run.started_at || '').slice(0, 16))}</span></p>
+      ${running ? '<button type="button" class="btn btn--ghost btn--sm" id="harvest-stop">⏹ หยุด</button>' : ''}
+    </div>
+    ${running && run.current?.length ? `<p class="small muted harvest__current"><span class="spin spin--dark"></span> กำลังเข้า: ${run.current.map(esc).join(' · ')}</p>` : ''}
     <div class="harvest__stats">
       ${stat(run.sources_done, `เว็บที่เข้าแล้ว (จาก ${run.sources_total || 0})`)}
       ${stat(run.found, 'ลิงก์ประกาศที่พบ')}${stat(run.created, 'ประกาศใหม่')}
@@ -592,6 +596,11 @@ async function pollHarvest() {
     pollHarvest.wasRunning = run?.status === 'running';
   } catch (e) { console.warn('harvest status', e); }
 }
+
+$('#harvest-status').addEventListener('click', async (e) => {
+  if (!e.target.closest('#harvest-stop') || !confirm('หยุดการดึงประกาศรอบนี้? ประกาศที่พบแล้วจะยังอยู่ในระบบ')) return;
+  try { renderHarvest(await api('/admin/harvest/stop', { method: 'POST' })); toast('หยุดแล้ว'); } catch (ex) { toast(ex.message, 'error'); }
+});
 
 $('#harvest-btn').addEventListener('click', async () => {
   if (!confirm('เริ่มดึงประกาศจากเว็บไซต์หน่วยงานรัฐทั้งหมด? อาจใช้เวลาหลายนาทีและใช้โควตา MiniMax')) return;

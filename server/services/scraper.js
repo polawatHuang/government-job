@@ -10,6 +10,7 @@ import { politeFetch } from './fetcher.js';
 import { enqueuePosting } from './postings.js';
 import { parseJson } from '../lib/util.js';
 import { aiEnabled, chatJson } from '../ai/minimax.js';
+import { config } from '../config.js';
 import { z } from 'zod';
 
 const DEFAULT_INCLUDE = 'รับสมัคร|สอบแข่งขัน|คัดเลือก|สรรหา|จ้างเหมา|พนักงานราชการ|ลูกจ้าง';
@@ -80,11 +81,21 @@ const AiPick = z.object({
  * Ask MiniMax which links are individual recruitment notices and which lead to the
  * agency's recruitment section. MiniMax never browses: it only reads the links we fetched.
  */
+// Broad net before asking the AI: only links whose text could plausibly be a notice or a jobs section.
+const MAYBE = /รับสมัคร|สอบ|คัดเลือก|สรรหา|จ้าง|พนักงาน|ลูกจ้าง|ข้าราชการ|ตำแหน่ง|อัตรา|บรรจุ|งาน|ประกาศ|career|recruit|job/i;
+
 export async function aiPickLinks(links, siteName) {
-  const list = links.slice(0, 180);
+  // Keep the prompt small (fast + cheap): drop menus, procurement and anything unrelated.
+  const list = links.filter((l) => MAYBE.test(`${l.text} ${l.url}`) && !EXCLUDE_URL.test(l.url) && !DEFAULT_EXCLUDE.test(l.text)).slice(0, 60);
+  if (!list.length) return { notices: [], hubs: [] };
   const r = await chatJson({
     purpose: 'harvest_links',
-    maxTokens: 1500,
+    maxTokens: 600,
+    effort: 'low',
+    model: config.minimax.chatbotModel, // the fast model is plenty for picking links
+    timeoutMs: 25_000,
+    attempts: 1,
+    fixTries: 1,
     messages: [
       { role: 'system', content: 'คุณช่วยคัดลิงก์จากเว็บไซต์หน่วยงานรัฐไทย ตอบเป็น JSON เท่านั้น' },
       { role: 'user', content: `เว็บไซต์: ${siteName}

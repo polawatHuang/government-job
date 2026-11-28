@@ -11,7 +11,9 @@ import { ensureCatalog } from './source-catalog.js';
 
 const JOB = 'harvest';
 const LOCK = 'scrape'; // shared with the cron so the two never run together
-const CONCURRENCY = 4; // different agencies in parallel; each host is still rate-limited
+const CONCURRENCY = 6; // different agencies in parallel; each host is still rate-limited
+const SITE_TIMEOUT_MS = 120_000;
+const HEARTBEAT_STALE_MS = 4 * 60_000; // no progress saved for this long = the server process stopped
 const AI_LIMIT = Number(process.env.HARVEST_AI_LIMIT || 60);
 const MAX_MINUTES = 25;
 
@@ -27,10 +29,12 @@ function parse(row) {
 export async function harvestStatus() {
   const run = parse(await db('cron_runs').where({ job: JOB }).orderBy('id', 'desc').first());
   // A server restart mid-run leaves it "running" forever; close it out after the time limit.
-  if (run?.status === 'running' && run.started_ms && Date.now() - run.started_ms > (MAX_MINUTES + 5) * 60000) {
+  const lastSign = run?.heartbeat_ms || run?.started_ms;
+  if (run?.status === 'running' && lastSign && (Date.now() - lastSign > HEARTBEAT_STALE_MS || Date.now() - run.started_ms > (MAX_MINUTES + 5) * 60000)) {
     run.status = 'error';
     run.phase = 'done';
-    run.log = [...(run.log || []), 'รอบนี้หยุดกลางคัน (เซิร์ฟเวอร์รีสตาร์ต) กดเริ่มใหม่ได้เลย'];
+    run.log = [...(run.log || []), 'รอบนี้หยุดกลางคัน (เซิร์ฟเวอร์หยุดทำงานหรือรีสตาร์ต) กดเริ่มใหม่ได้เลย'];
+    await db('job_locks').where({ name: LOCK }).del();
     await db('cron_runs').where({ id: run.id }).update({ status: 'error', finished_at: now(), message: JSON.stringify(run) });
   }
   return run;
@@ -61,8 +65,14 @@ export async function startHarvest(userId, { aiLimit = AI_LIMIT } = {}) {
   };
   const [rid] = await db('cron_runs').insert({ job: JOB, status: 'running', message: JSON.stringify(p) });
   const id = typeof rid === 'object' ? rid.id : rid;
-  const save = (status = 'running') => db('cron_runs').where({ id })
-    .update({ status, message: JSON.stringify({ ...p, log: p.log.slice(-40) }), ...(status === 'running' ? {} : { finished_at: now() }) });
+  const save = (status = 'running') => {
+    p.heartbeat_ms = Date.now();
+    return db('cron_runs').where({ id, status: 'running' }) // never overwrite a run that was stopped
+      .update({ status, message: JSON.stringify({ ...p, log: p.log.slice(-40) }), ...(status === 'running' ? {} : { finished_at: now() }) });
+  };
+  const cancelled = async () => (await db('cron_runs').where({ id }).first('status'))?.status !== 'running';
+  // Keep the heartbeat fresh during long single steps (a slow site or AI call).
+  const beat = setInterval(() => { save().catch(() => {}); }, 30_000);
   const log = (line) => { p.log.push(line); if (p.log.length > 200) p.log.shift(); };
 
   (async () => {
@@ -80,8 +90,15 @@ export async function startHarvest(userId, { aiLimit = AI_LIMIT } = {}) {
       const worker = async () => {
         while (next < sources.length && Date.now() < deadline) {
           const s = sources[next++];
+          if (await cancelled()) break;
+          p.current = [...(p.current || []).filter((n) => n !== s.name), s.name];
+          await save();
           try {
-            const r = await scrapeSource(s);
+            // One slow or hanging agency site must not hold up the whole run.
+            const r = await Promise.race([
+              scrapeSource(s),
+              new Promise((_, rej) => setTimeout(() => rej(new Error('ใช้เวลานานเกินไป ข้ามไปก่อน')), SITE_TIMEOUT_MS)),
+            ]);
             p.found += r.found;
             p.created += r.created;
             log(`✓ ${s.name}: พบ ${r.found} ใหม่ ${r.created}`);
@@ -91,6 +108,7 @@ export async function startHarvest(userId, { aiLimit = AI_LIMIT } = {}) {
             log(`✗ ${s.name}: ${String(e.message).slice(0, 120)}`);
           }
           p.sources_done++;
+          p.current = (p.current || []).filter((n) => n !== s.name);
           await save();
         }
       };
@@ -106,6 +124,7 @@ export async function startHarvest(userId, { aiLimit = AI_LIMIT } = {}) {
         await save();
         for (const row of pending) {
           if (Date.now() > deadline) { log('หมดเวลารอบนี้ ประกาศที่เหลือจะอ่านต่อในรอบถัดไป'); break; }
+          if (await cancelled()) break;
           try {
             const r = await processPosting(row.id);
             if (r.status === 'published') p.published++;
@@ -126,9 +145,23 @@ export async function startHarvest(userId, { aiLimit = AI_LIMIT } = {}) {
       log(`ผิดพลาด: ${e.message}`);
       await save('error').catch(() => {});
     } finally {
+      clearInterval(beat);
       await db('job_locks').where({ name: LOCK }).del().catch(() => {});
     }
   })();
 
   return parse(await db('cron_runs').where({ id }).first());
+}
+
+/** Stop the running harvest (works from any server process: workers check the DB). */
+export async function stopHarvest(userId) {
+  const run = await harvestStatus();
+  if (run?.status !== 'running') return run;
+  run.status = 'error';
+  run.phase = 'done';
+  run.current = [];
+  run.log = [...(run.log || []), `หยุดโดยผู้ดูแลระบบ (#${userId}) ประกาศที่พบแล้วยังอยู่ในระบบ`];
+  await db('cron_runs').where({ id: run.id }).update({ status: 'error', finished_at: now(), message: JSON.stringify(run) });
+  await db('job_locks').where({ name: LOCK }).del();
+  return run;
 }
