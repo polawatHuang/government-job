@@ -13,7 +13,7 @@ const JOB = 'harvest';
 const LOCK = 'scrape'; // shared with the cron so the two never run together
 const CONCURRENCY = 8; // different agencies in parallel; each host is still rate-limited
 const SITE_TIMEOUT_MS = 120_000;
-const AI_CONCURRENCY = 3;
+const AI_CONCURRENCY = 5;
 const HEARTBEAT_STALE_MS = 4 * 60_000; // no progress saved for this long = the server process stopped
 const AI_LIMIT = Number(process.env.HARVEST_AI_LIMIT || 60);
 const MAX_MINUTES = 25;

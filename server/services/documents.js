@@ -5,10 +5,10 @@ import { PDFParse } from 'pdf-parse';
 export const isPdf = (buffer, contentType = '') =>
   contentType.includes('pdf') || buffer.subarray(0, 5).toString() === '%PDF-';
 
-export async function pdfToText(buffer) {
+export async function pdfToText(buffer, { maxPages } = {}) {
   const parser = new PDFParse({ data: new Uint8Array(buffer) });
   try {
-    const { text } = await parser.getText();
+    const { text } = await parser.getText(maxPages ? { first: maxPages } : undefined);
     return normalizeText(text);
   } finally {
     await parser.destroy();

@@ -18,7 +18,28 @@ export const JOB_TYPES = {
 };
 const EDU_KEYS = ['m3', 'm6', 'vocational', 'high_vocational', 'bachelor', 'master', 'doctorate'];
 const JSON_FIELDS = ['education_levels', 'majors', 'documents_required', 'exam_subjects', 'highlights'];
-const MAX_AI_CHARS = 40_000;
+const MAX_AI_CHARS = 14_000;
+// Recruitment notices put what we extract in the first pages; later pages are forms and annexes.
+const NOTICE_PAGES = 10;
+// Lines worth keeping even when they sit past the opening section.
+const KEY_LINE = /รับสมัคร|ตั้งแต่วันที่|ถึงวันที่|ภายในวันที่|ค่าธรรมเนียม|วันสอบ|สอบข้อเขียน|ประกาศรายชื่อ|เงินเดือน|ค่าจ้าง|ค่าตอบแทน|อัตราว่าง|จำนวน.{0,10}อัตรา|วุฒิ|ปริญญา|ปวส|ปวช|สมัครทาง|เว็บไซต์|https?:\/\//;
+
+/** A short version of a long notice for the AI: the opening, plus key lines from the rest. */
+export function focusText(text, max = MAX_AI_CHARS) {
+  const t = String(text || '');
+  if (t.length <= max) return t;
+  const head = t.slice(0, Math.floor(max * 0.6));
+  const keep = [];
+  let size = 0;
+  for (const line of t.slice(head.length).split(/\n+/)) {
+    const l = line.trim();
+    if (!l || !KEY_LINE.test(l)) continue;
+    if (size + l.length > max - head.length) break;
+    keep.push(l);
+    size += l.length + 1;
+  }
+  return `${head}\n…\n${keep.join('\n')}`;
+}
 export const AUTO_PUBLISH_CONFIDENCE = 0.7;
 
 // --- AI output schema -------------------------------------------------------
@@ -118,7 +139,7 @@ export async function fetchPostingText(posting) {
   const keep = async (buf) => { if (!pdfFile) pdfFile = await savePdf(buf).catch(() => null); };
   const main = await politeFetch(posting.source_url);
   if (isPdf(main.buffer, main.contentType)) {
-    parts.push(await pdfToText(main.buffer));
+    parts.push(await pdfToText(main.buffer, { maxPages: NOTICE_PAGES }));
     await keep(main.buffer);
     pdfUrl ||= main.finalUrl;
   } else {
@@ -131,7 +152,7 @@ export async function fetchPostingText(posting) {
     // The attached PDF is a bonus: if the site forbids or fails it, the page text is still used.
     try {
       const pdf = await politeFetch(pdfUrl, { accept: 'application/pdf' });
-      if (isPdf(pdf.buffer, pdf.contentType)) { parts.push(await pdfToText(pdf.buffer)); await keep(pdf.buffer); }
+      if (isPdf(pdf.buffer, pdf.contentType)) { parts.push(await pdfToText(pdf.buffer, { maxPages: NOTICE_PAGES })); await keep(pdf.buffer); }
     } catch (e) { if (!parts.some(Boolean)) throw e; }
   }
   const text = parts.filter(Boolean).join('\n\n----\n\n');
@@ -160,9 +181,9 @@ export async function processPosting(id) {
     const provinces = (await db('provinces').select('code', 'name_th')).map((p) => `${p.code}=${p.name_th}`).join(', ');
     const data = await chatJson({
       purpose: 'extract_posting',
-      messages: extractPostingMessages({ title, text: raw.text.slice(0, MAX_AI_CHARS), provinces }),
+      messages: extractPostingMessages({ title, text: focusText(raw.text), provinces }),
       schema: ExtractionSchema,
-      maxTokens: 4000,
+      maxTokens: 2500,
       timeoutMs: 60_000,
       attempts: 2,
     });

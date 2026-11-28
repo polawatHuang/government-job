@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkEligibility } from '../server/services/eligibility.js';
-import { ExtractionSchema, jobStatus } from '../server/services/postings.js';
+import { ExtractionSchema, focusText, jobStatus } from '../server/services/postings.js';
 import { parseRobots, isAllowed } from '../server/services/fetcher.js';
 import { parseHtmlList, parseRss } from '../server/services/scraper.js';
 import { extractJson, stripThink } from '../server/ai/minimax.js';
@@ -47,6 +47,16 @@ test('extraction schema converts Buddhist-era dates and cleans values', () => {
   assert.deepEqual(r.education_levels, ['bachelor']);
   assert.equal(r.confidence, 0.8);
   assert.equal(r.apply_url, null);
+});
+
+test('long notices are trimmed for the AI but keep the dates and pay lines', () => {
+  const long = `ประกาศรับสมัคร ตำแหน่งนักวิชาการ\n${'รายละเอียดทั่วไป\n'.repeat(3000)}รับสมัครตั้งแต่วันที่ 1 ธันวาคม 2569 ถึงวันที่ 15 ธันวาคม 2569\nเงินเดือน 15,000 บาท\n${'แบบฟอร์ม\n'.repeat(3000)}`;
+  const short = focusText(long, 14000);
+  assert.ok(short.length <= 14100);
+  assert.ok(short.startsWith('ประกาศรับสมัคร ตำแหน่งนักวิชาการ'));
+  assert.match(short, /ถึงวันที่ 15 ธันวาคม 2569/);
+  assert.match(short, /เงินเดือน 15,000 บาท/);
+  assert.equal(focusText('สั้นๆ'), 'สั้นๆ');
 });
 
 test('jobStatus: upcoming / open / closing / closed', () => {
