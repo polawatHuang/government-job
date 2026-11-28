@@ -102,7 +102,32 @@ export function extractJson(text) {
     else if (c === open) depth++;
     else if (c === close && --depth === 0) return JSON.parse(s.slice(start, i + 1));
   }
+  // Cut off by the token limit: keep every element that finished and close the brackets.
+  const repaired = repairTruncatedJson(s.slice(start));
+  if (repaired !== undefined) return repaired;
   throw new AiError('JSON จาก AI ไม่สมบูรณ์');
+}
+
+/** Best-effort recovery of a JSON document that stops mid-way (e.g. finish_reason "length"). */
+export function repairTruncatedJson(text) {
+  // Walk back to boundaries just after a completed value and try closing what is still open.
+  for (let end = text.length, tries = 0; end > 1 && tries < 400; end--, tries++) {
+    const ch = text[end - 1];
+    if (!'}]"0123456789eltruf'.includes(ch)) continue;
+    const head = text.slice(0, end).replace(/,\s*$/, '');
+    const stack = [];
+    let inStr = false, esc = false;
+    for (const c of head) {
+      if (inStr) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') inStr = false; continue; }
+      if (c === '"') inStr = true;
+      else if (c === '{' || c === '[') stack.push(c);
+      else if (c === '}' || c === ']') stack.pop();
+    }
+    if (inStr) continue;
+    const closing = stack.reverse().map((c) => (c === '{' ? '}' : ']')).join('');
+    try { return JSON.parse(head + closing); } catch { /* try an earlier boundary */ }
+  }
+  return undefined;
 }
 
 /**

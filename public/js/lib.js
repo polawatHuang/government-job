@@ -3,7 +3,11 @@ export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
 export class ApiError extends Error {
-  constructor(status, error) { super(error?.message || 'เกิดข้อผิดพลาด'); this.status = status; this.code = error?.code; this.issues = error?.issues; }
+  constructor(status, error) {
+    // No JSON body: the web server answered instead of the app (proxy timeout, restart, offline).
+    const fallback = [502, 503, 504].includes(status) ? 'เซิร์ฟเวอร์ตอบช้าเกินไป ลองใหม่อีกครั้งในอีกสักครู่' : status === 0 ? 'เชื่อมต่อไม่ได้ ตรวจสอบอินเทอร์เน็ต' : 'เกิดข้อผิดพลาด';
+    super(error?.message || fallback); this.status = status; this.code = error?.code; this.issues = error?.issues;
+  }
 }
 
 export async function api(path, { method = 'GET', body, query } = {}) {

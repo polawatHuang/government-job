@@ -61,7 +61,7 @@ export async function computeReadiness(userId) {
 }
 
 const PlanSchema = z.object({
-  summary: z.string(),
+  summary: z.string().catch('แผนอ่านหนังสือที่จัดตามจุดอ่อนของคุณ'),
   weeks: z.array(z.object({ week: z.coerce.number(), theme: z.string(), goals: z.array(z.string()).default([]), daily: z.array(z.string()).default([]) })).min(1).max(12),
   tips: z.array(z.string()).default([]),
 });
@@ -71,7 +71,8 @@ export async function generateStudyPlan(user, { inspiration = null } = {}) {
   const readiness = await computeReadiness(user.id);
   const examDate = profile?.goal_exam_date ? String(profile.goal_exam_date).slice(0, 10) : null;
   const daysLeft = examDate ? Math.round((Date.parse(examDate) - Date.parse(todayBangkok())) / 86400000) : null;
-  const weeks = Math.max(1, Math.min(8, daysLeft != null && daysLeft > 0 ? Math.ceil(daysLeft / 7) : 6));
+  // Up to 6 weeks keeps the answer short enough to arrive whole and fast.
+  const weeks = Math.max(1, Math.min(6, daysLeft != null && daysLeft > 0 ? Math.ceil(daysLeft / 7) : 4));
   const plan = await chatJson({
     purpose: 'study_plan',
     messages: studyPlanMessages({
@@ -79,7 +80,10 @@ export async function generateStudyPlan(user, { inspiration = null } = {}) {
       examDate, weeks, readiness, weakCategories: readiness.weak.map((w) => `${w.name} (${w.acc}%)`), strongCategories: readiness.strong.map((w) => w.name), inspiration,
     }),
     schema: PlanSchema,
-    maxTokens: 4000,
+    maxTokens: 6000,
+    effort: 'low',
+    timeoutMs: 50_000, // stay under the web server's proxy timeout
+    attempts: 1,
   });
   const [id] = await db('study_plans').insert({ user_id: user.id, plan: JSON.stringify(plan), readiness: readiness.score, exam_date: examDate });
   return { id: typeof id === 'object' ? id.id : id, plan, readiness: readiness.score, exam_date: examDate, created_at: new Date().toISOString() };

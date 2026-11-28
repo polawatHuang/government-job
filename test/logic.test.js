@@ -49,6 +49,14 @@ test('extraction schema converts Buddhist-era dates and cleans values', () => {
   assert.equal(r.apply_url, null);
 });
 
+test('an AI answer cut off by the token limit keeps every finished part', () => {
+  const full = JSON.stringify({ summary: 'แผน', weeks: [{ week: 1, theme: 'ก', daily: ['x'] }, { week: 2, theme: 'ข', daily: ['y', 'z'] }], tips: ['t'] });
+  const r = extractJson(full.slice(0, full.indexOf('"tips"') - 12));
+  assert.equal(r.summary, 'แผน');
+  assert.equal(r.weeks[0].theme, 'ก');
+  assert.throws(() => extractJson('{"summary": "ตัดกลางคำ'));
+});
+
 test('long notices are trimmed for the AI but keep the dates and pay lines', () => {
   const long = `ประกาศรับสมัคร ตำแหน่งนักวิชาการ\n${'รายละเอียดทั่วไป\n'.repeat(3000)}รับสมัครตั้งแต่วันที่ 1 ธันวาคม 2569 ถึงวันที่ 15 ธันวาคม 2569\nเงินเดือน 15,000 บาท\n${'แบบฟอร์ม\n'.repeat(3000)}`;
   const short = focusText(long, 14000);
