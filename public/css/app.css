@@ -893,3 +893,11 @@ body.bot-open .bot-fab { display: none; }
   .float-card--c { left: 4%; bottom: 8%; }
 }
 @media (prefers-reduced-motion: reduce) { .float-card, .hero__glow { animation: none; } }
+
+/* Home FAQ */
+.faq details { border-radius: 18px; padding: 0 18px; margin-bottom: 10px; }
+.faq summary { cursor: pointer; padding: 16px 28px 16px 0; font-weight: 600; list-style: none; position: relative; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: '+'; position: absolute; right: 0; top: 50%; transform: translateY(-50%); font-size: 1.4rem; color: var(--brand); transition: transform .25s; }
+.faq details[open] summary::after { transform: translateY(-50%) rotate(45deg); }
+.faq details p { margin: 0 0 16px; color: var(--text-2); }

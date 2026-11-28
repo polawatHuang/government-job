@@ -91,6 +91,8 @@ form.addEventListener('submit', async (e) => {
       if (body.password.length < 8) throw new Error('รหัสผ่านอย่างน้อย 8 ตัวอักษร');
     }
     const user = await api(`/auth/${mode}`, { method: 'POST', body });
+    // Admins skip the job-seeker onboarding and land in the back office (unless sent elsewhere).
+    if (user.role === 'admin') { location.href = params.get('next') ? next : '/admin.html'; return; }
     location.href = user.onboarded ? next : `/onboarding.html?next=${encodeURIComponent(next)}`;
   } catch (ex) {
     err.textContent = ex.code === 'validation' && ex.issues?.[0] ? `ข้อมูลไม่ถูกต้อง: ${ex.issues[0].message}` : ex.message;

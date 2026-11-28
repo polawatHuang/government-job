@@ -97,7 +97,21 @@ export function createApp() {
     res.type('text/javascript').sendFile(path.join(pdfjsDir, req.params[0]));
   });
 
+  // robots.txt is generated so the Sitemap line always carries the real domain (APP_URL).
+  app.get('/robots.txt', (_req, res) => {
+    res.type('text/plain').set('Cache-Control', 'public, max-age=86400').send([
+      'User-agent: *', 'Allow: /', 'Disallow: /api/', 'Disallow: /admin.html', 'Disallow: /me.html', 'Disallow: /auth/',
+      '', `Sitemap: ${config.appUrl}/sitemap.xml`, '',
+    ].join('\n'));
+  });
+
   app.use(express.static(config.publicDir, { extensions: ['html'], maxAge: config.isProd ? '1h' : 0 }));
+
+  // Until the first `npm run job:build` writes the full sitemap, serve the main pages.
+  app.get('/sitemap.xml', (_req, res) => {
+    const pages = ['/', '/jobs.html', '/exam.html', '/stories.html', '/dashboard.html', '/pricing.html'];
+    res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((p) => `<url><loc>${config.appUrl}${p}</loc><changefreq>daily</changefreq></url>`).join('\n')}\n</urlset>`);
+  });
 
   // Job pages: served from the pre-rendered file when present (static middleware above),
   // otherwise rendered on demand so new postings appear before the next build.

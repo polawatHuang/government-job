@@ -17,7 +17,8 @@
     "test": "node --test test/*.test.js",
     "job:notify": "node jobs/notify.js",
     "vapid": "node -e \"import('web-push').then(w=>{const k=w.generateVAPIDKeys();console.log('VAPID_PUBLIC_KEY='+k.publicKey+'\\nVAPID_PRIVATE_KEY='+k.privateKey)})\"",
-    "test:mysql": "node scripts/test-mysql.js"
+    "test:mysql": "node scripts/test-mysql.js",
+    "admin:password": "node scripts/admin-password.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
