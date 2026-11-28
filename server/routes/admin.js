@@ -5,6 +5,7 @@ import { ah, ok, HttpError } from '../middleware/http.js';
 import { requireAdmin, requireUser } from '../middleware/auth.js';
 import { enqueuePosting, processPosting, serializePosting, ExtractionSchema, applyExtraction } from '../services/postings.js';
 import { scrapeSource } from '../services/scraper.js';
+import { harvestStatus, startHarvest } from '../services/harvest.js';
 import { aiEnabled } from '../ai/minimax.js';
 import { parseJson, todayBangkok } from '../lib/util.js';
 import { generateQuestions, insertManualQuestion, QuestionInput, questionHash, verifyQuestion } from '../services/questions.js';
@@ -90,7 +91,7 @@ r.post('/postings/:id/reprocess', ah(async (req, res) => {
 // --- sources ---
 const Source = z.object({
   name: z.string().trim().min(1).max(191),
-  type: z.enum(['html', 'rss']),
+  type: z.enum(['html', 'rss', 'auto']),
   url: z.string().url().max(500),
   config: z.record(z.string(), z.any()).default({}),
   enabled: z.boolean().default(true),
@@ -128,6 +129,16 @@ r.post('/sources/:id/run', ah(async (req, res) => {
     throw new HttpError(502, `ดึงข้อมูลไม่สำเร็จ: ${e.message}`, 'scrape_failed');
   }
 }));
+
+/** One-click nationwide harvest: starts in the background, poll GET for progress. */
+r.post('/harvest', ah(async (req, res) => {
+  try {
+    const run = await startHarvest(req.user.id);
+    await audit(req, 'harvest_start', `run:${run.id}`);
+    ok(res, run, 202);
+  } catch (e) { throw new HttpError(e.status || 500, e.message, 'harvest_busy'); }
+}));
+r.get('/harvest', ah(async (_req, res) => ok(res, await harvestStatus())));
 
 // --- question bank ---
 r.get('/questions', ah(async (req, res) => {

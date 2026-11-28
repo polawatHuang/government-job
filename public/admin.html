@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/app.css?v=1">
+<link rel="stylesheet" href="/css/app.css?v=3">
 </head>
 <body data-page="admin">
 <div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -22,6 +22,17 @@
 <main id="main" class="container">
   <h1 style="font-size:1.8rem;margin-top:20px">ระบบหลังบ้าน</h1>
   <section class="kpis" id="admin-kpis"></section>
+
+  <section class="card harvest" id="harvest">
+    <div class="harvest__head">
+      <div>
+        <h2>🚀 ดึงประกาศรับสมัครงานราชการทั่วประเทศ</h2>
+        <p class="muted small">กดปุ่มเดียว ระบบจะเข้าเว็บไซต์หน่วยงานรัฐทุกแห่งในแหล่งข้อมูล ให้ MiniMax คัดลิงก์ประกาศรับสมัคร แล้วอ่านและสรุปประกาศใหม่ให้อัตโนมัติ</p>
+      </div>
+      <button class="btn btn--primary btn--lg" id="harvest-btn"><span class="ai-badge" style="color:#fff;-webkit-text-fill-color:#fff">✦</span> เริ่มดึงประกาศ</button>
+    </div>
+    <div id="harvest-status"></div>
+  </section>
 
   <section class="card reveal">
     <h2>➕ เพิ่มประกาศจาก URL</h2>
@@ -54,6 +65,6 @@
 </main>
 <footer id="app-footer"></footer>
 <nav id="app-tabbar" aria-label="เมนูหลัก"></nav>
-<script type="module" src="/js/app.js?v=2"></script>
+<script type="module" src="/js/app.js?v=3"></script>
 </body>
 </html>

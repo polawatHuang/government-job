@@ -901,3 +901,20 @@ body.bot-open .bot-fab { display: none; }
 .faq summary::after { content: '+'; position: absolute; right: 0; top: 50%; transform: translateY(-50%); font-size: 1.4rem; color: var(--brand); transition: transform .25s; }
 .faq details[open] summary::after { transform: translateY(-50%) rotate(45deg); }
 .faq details p { margin: 0 0 16px; color: var(--text-2); }
+
+/* Admin one-click harvest */
+.harvest { background: linear-gradient(var(--surface-strong), var(--surface-strong)) padding-box, var(--grad-ai) border-box; border: 2px solid transparent; }
+.harvest__head { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.harvest__head h2 { margin-bottom: .2em; }
+.harvest__head p { margin: 0; max-width: 46em; }
+@media (max-width: 600px) { .harvest__head .btn { width: 100%; } }
+.harvest__bar { height: 10px; border-radius: 999px; background: color-mix(in srgb, var(--brand) 12%, transparent); overflow: hidden; margin: 18px 0 8px; }
+.harvest__bar span { display: block; height: 100%; border-radius: inherit; background: var(--grad); transition: width .6s ease; }
+.harvest__stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 12px 0; }
+.harvest__stat { padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--brand) 7%, transparent); }
+.harvest__stat strong { display: block; font-size: 1.35rem; }
+.harvest__stat span { font-size: .78rem; color: var(--muted); }
+.harvest__log pre { max-height: 220px; overflow: auto; white-space: pre-wrap; font-size: .78rem; background: color-mix(in srgb, var(--text) 5%, transparent); padding: 10px 12px; border-radius: 12px; margin: 8px 0 0; }
+.spin { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.5); border-top-color: #fff; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.btn--lg { padding: 14px 22px; font-size: 1.02rem; border-radius: 16px; }

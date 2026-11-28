@@ -117,7 +117,7 @@ async function renderSources() {
   const rows = await api('/admin/sources');
   body.innerHTML = `<div class="card">
     <h2>แหล่งข้อมูล</h2>
-    <p class="muted small">ระบบจะไปดูหน้ารายการประกาศของแต่ละแหล่งทุกรอบ cron เคารพ robots.txt และหน่วงเวลาระหว่างคำขอ ตั้งค่า CSS selector ได้ใน config (JSON)</p>
+    <p class="muted small">ระบบจะไปดูแต่ละแหล่งทุกรอบ cron และเมื่อกด 🚀 เริ่มดึงประกาศ เคารพ robots.txt และหน่วงเวลาระหว่างคำขอ แบบ "auto" ให้ MiniMax หาประกาศเองจากหน้าเว็บหน่วยงาน</p>
     <div class="table-wrap"><table><thead><tr><th>ชื่อ</th><th>ประเภท</th><th>สถานะล่าสุด</th><th></th></tr></thead><tbody>
     ${rows.map((s) => `<tr><td><strong>${esc(s.name)}</strong><br><span class="small muted">${esc(s.url || '')}</span></td><td>${s.type}${s.enabled ? '' : ' (ปิด)'}</td>
       <td class="small">${esc(s.last_status || '-')}</td>
@@ -128,9 +128,9 @@ async function renderSources() {
     <h3>เพิ่มแหล่งข้อมูล</h3>
     <form id="source-form" class="form-grid">
       <label class="field"><span>ชื่อ</span><input class="input" name="name" required></label>
-      <label class="field"><span>ประเภท</span><select class="select" name="type"><option value="html">หน้าเว็บ (HTML)</option><option value="rss">RSS</option></select></label>
-      <label class="field span-2"><span>URL หน้ารายการประกาศ</span><input class="input" name="url" type="url" required></label>
-      <label class="field span-2"><span>Config (JSON)</span><textarea class="input" rows="4" name="config">{"itemSelector": "", "linkSelector": "a", "titleSelector": "", "include": "รับสมัคร|สอบ", "maxItems": 30}</textarea></label>
+      <label class="field"><span>ประเภท</span><select class="select" name="type"><option value="auto">อัตโนมัติด้วย AI (แนะนำ: ใส่แค่ URL เว็บหน่วยงาน)</option><option value="html">หน้าเว็บ (HTML + CSS selector)</option><option value="rss">RSS</option></select></label>
+      <label class="field span-2"><span>URL เว็บไซต์หน่วยงาน หรือหน้ารายการประกาศ</span><input class="input" name="url" type="url" required></label>
+      <label class="field span-2"><span>Config (JSON) ใช้เฉพาะแบบ HTML/RSS</span><textarea class="input" rows="4" name="config">{"itemSelector": "", "linkSelector": "a", "titleSelector": "", "include": "รับสมัคร|สอบ", "maxItems": 30}</textarea></label>
       <div class="span-2"><button class="btn btn--primary">เพิ่มแหล่งข้อมูล</button></div>
     </form></div>`;
   $('#source-form').addEventListener('submit', async (e) => {
@@ -531,4 +531,54 @@ $('#add-form').addEventListener('submit', async (e) => {
   btn.innerHTML = label;
 });
 
+// ---------------- one-click nationwide harvest ----------------
+const PHASES = { prepare: 'เตรียมแหล่งข้อมูล', crawl: 'กำลังเข้าเว็บไซต์หน่วยงาน', ai: 'MiniMax กำลังอ่านและสรุปประกาศ', done: 'เสร็จแล้ว' };
+let harvestTimer = 0;
+
+function renderHarvest(run) {
+  const el = $('#harvest-status');
+  const btn = $('#harvest-btn');
+  const running = run?.status === 'running';
+  btn.disabled = running;
+  btn.innerHTML = running ? '<span class="spin"></span> กำลังดึงประกาศ…' : '<span class="ai-badge" style="color:#fff;-webkit-text-fill-color:#fff">✦</span> เริ่มดึงประกาศ';
+  if (!run) { el.innerHTML = ''; return; }
+  const crawlPct = run.sources_total ? run.sources_done / run.sources_total : 0;
+  const aiPct = run.to_process ? run.processed / run.to_process : 1;
+  const pct = run.phase === 'done' ? 100 : Math.round((run.phase === 'ai' ? 0.5 + aiPct * 0.5 : crawlPct * (run.ai ? 0.5 : 1)) * 100);
+  const stat = (v, k) => `<div class="harvest__stat"><strong>${Number(v || 0).toLocaleString('th-TH')}</strong><span>${k}</span></div>`;
+  el.innerHTML = `
+    <div class="harvest__bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
+    <p class="small"><strong>${running ? PHASES[run.phase] || '' : run.status === 'ok' ? '✅ รอบล่าสุดเสร็จแล้ว' : '⚠ รอบล่าสุดมีปัญหา'}</strong>
+      <span class="muted">· ${pct}% · เริ่ม ${esc(String(run.started_at || '').slice(0, 16))}</span></p>
+    <div class="harvest__stats">
+      ${stat(run.sources_done, `เว็บที่เข้าแล้ว (จาก ${run.sources_total || 0})`)}
+      ${stat(run.found, 'ลิงก์ประกาศที่พบ')}${stat(run.created, 'ประกาศใหม่')}
+      ${stat(run.published, 'เผยแพร่แล้ว')}${stat(run.needs_review, 'รอตรวจ')}${stat(run.sources_failed, 'เว็บที่เข้าไม่ได้')}
+    </div>
+    ${run.ai ? '' : '<p class="small" style="color:var(--warn)">ยังไม่ได้ตั้ง MiniMax API Key: ระบบใช้การคัดลิงก์ด้วยคีย์เวิร์ด และประกาศใหม่จะรอ AI อ่าน ตั้งค่าได้ที่แท็บ 🔑 ตั้งค่า API</p>'}
+    <details class="harvest__log"${running ? ' open' : ''}><summary class="small">บันทึกการทำงาน</summary>
+      <pre>${esc((run.log || []).slice().reverse().join('\n'))}</pre></details>`;
+}
+
+async function pollHarvest() {
+  clearTimeout(harvestTimer);
+  try {
+    const run = await api('/admin/harvest');
+    renderHarvest(run);
+    if (run?.status === 'running') harvestTimer = setTimeout(pollHarvest, 2500);
+    else if (run && pollHarvest.wasRunning) { toast(`ดึงประกาศเสร็จ: ใหม่ ${run.created} เผยแพร่ ${run.published}`); loadOverview(); render(); }
+    pollHarvest.wasRunning = run?.status === 'running';
+  } catch (e) { console.warn('harvest status', e); }
+}
+
+$('#harvest-btn').addEventListener('click', async () => {
+  if (!confirm('เริ่มดึงประกาศจากเว็บไซต์หน่วยงานรัฐทั้งหมด? อาจใช้เวลาหลายนาทีและใช้โควตา MiniMax')) return;
+  try {
+    renderHarvest(await api('/admin/harvest', { method: 'POST' }));
+    pollHarvest.wasRunning = true;
+    harvestTimer = setTimeout(pollHarvest, 1500);
+  } catch (ex) { toast(ex.message, 'error'); }
+});
+
 render();
+pollHarvest();
