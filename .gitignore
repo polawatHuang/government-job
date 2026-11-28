@@ -7,3 +7,5 @@ public/data/*.json
 public/sitemap.xml
 *.log
 .DS_Store
+.env.*
+!.env.example
