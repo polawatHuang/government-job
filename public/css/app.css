@@ -732,7 +732,10 @@ a.mission:hover { text-decoration: none; border-color: var(--brand); }
 
 /* Spotlight: a soft glow that follows the cursor inside surfaces */
 @media (hover: hover) and (pointer: fine) {
-  .fx-on :is(.card, .job-card, .story-card, .mode-card, .feature, .kpi.glass, .plan, .cat) { background-image: radial-gradient(420px circle at var(--mx, -999px) var(--my, -999px), color-mix(in srgb, var(--brand) 9%, transparent), transparent 60%); }
+  /* Only on plain surfaces: setting background-image would wipe out cards whose own background is a gradient. */
+  .fx-on :is(.card, .job-card, .story-card, .mode-card, .feature, .kpi.glass, .plan, .cat):not(.mode-card--hero, .plan--pro, .harvest, .ai-card, .ask, .cta, .kpi--accent) { background-image: radial-gradient(420px circle at var(--mx, -999px) var(--my, -999px), color-mix(in srgb, var(--brand) 9%, transparent), transparent 60%); }
+  /* Gradient cards get the glow layered on top of their gradient instead. */
+  .fx-on .mode-card--hero { background-image: radial-gradient(360px circle at var(--mx, -999px) var(--my, -999px), rgba(255, 255, 255, .22), transparent 60%), var(--grad); }
 }
 
 /* Split-text headline reveal */
