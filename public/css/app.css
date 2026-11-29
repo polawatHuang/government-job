@@ -998,3 +998,13 @@ body.bot-open .bot-dock, .bot-dock[hidden], .bot-peek[hidden] { display: none; }
 .spin--dark { border-color: color-mix(in srgb, var(--brand) 25%, transparent); border-top-color: var(--brand); width: 12px; height: 12px; margin-right: 4px; }
 .harvest__error { margin: 8px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--danger-bg); color: var(--danger); font-size: .88rem; font-weight: 600; }
 .qbank__controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; } .qbank__controls .select { width: auto; display: inline-block; padding: 6px 30px 6px 10px; }
+
+/* ---------- Never scroll sideways on phones ----------
+   Decorative layers (3D scene, aurora, peek tab) may poke past the edge; clip them
+   instead of widening the page. "clip" (unlike "hidden") keeps sticky headers working. */
+html, body { max-width: 100%; overflow-x: hidden; }
+@supports (overflow: clip) { html, body { overflow-x: clip; } }
+.hero { overflow-x: clip; }
+@media (max-width: 760px) {
+  .hero-3d.hero-3d--corner { right: 0; width: 150px; height: 150px; top: -30px; }
+}

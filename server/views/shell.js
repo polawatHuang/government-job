@@ -1,7 +1,7 @@
 import { config } from '../config.js';
 import { escapeHtml as e } from '../lib/util.js';
 
-export const ASSET_VERSION = '12';
+export const ASSET_VERSION = '13';
 
 /** Shared <head> + body wrapper used by server-rendered pages (job pages). */
 export function pageShell({ title, description, path, body, jsonLd, page = '' }) {
