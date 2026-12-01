@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { db } from '../db.js';
 import { ah, ok, HttpError } from '../middleware/http.js';
 import { requireUser } from '../middleware/auth.js';
-import { answerQuestion, attemptView, createAttempt, dueReviewIds, loadAttempt, MOCK_BLUEPRINT, PASS_PERCENT, shuffle, submitAttempt, updateStats, userCategoryStats } from '../services/exams.js';
+import { answerQuestion, attemptView, createAttempt, dueReviewIds, FULL_PAPER, loadAttempt, MOCK_BLUEPRINT, PASS_PERCENT, shuffle, submitAttempt, updateStats, userCategoryStats, yearSets } from '../services/exams.js';
 import { recordEvent } from '../services/gamification.js';
 import { generateKhor, khorCategory, khorStatus, reportQuestion } from '../services/khor.js';
 import { aiEnabled } from '../ai/minimax.js';
@@ -31,6 +31,20 @@ r.get('/khor/:postingId', ah(async (req, res) => {
   const p = await db('job_postings').where({ id: Number(req.params.postingId), status: 'published' }).first();
   if (!p) throw new HttpError(404, 'ไม่พบประกาศ', 'not_found');
   ok(res, { ...(await khorStatus(p)), ai_enabled: aiEnabled(), position: p.position || p.title });
+}));
+
+// Public: exams by year and study notes can be browsed before signing in.
+// ---- exams by year ----
+r.get('/years', ah(async (_req, res) => ok(res, { sets: await yearSets(), full_paper: FULL_PAPER })));
+
+// ---- study notes (our own summaries per topic) ----
+r.get('/notes', ah(async (_req, res) => {
+  ok(res, await db('study_notes').where({ status: 'published' }).orderBy('sort').orderBy('id').select('slug', 'category_slug', 'subject', 'title', 'summary', 'updated_at'));
+}));
+r.get('/notes/:slug', ah(async (req, res) => {
+  const note = await db('study_notes').where({ slug: String(req.params.slug).slice(0, 80), status: 'published' }).first('slug', 'category_slug', 'subject', 'title', 'summary', 'body', 'updated_at');
+  if (!note) throw new HttpError(404, 'ไม่พบสรุปเนื้อหานี้');
+  ok(res, note);
 }));
 
 r.use(requireUser);
@@ -65,7 +79,9 @@ r.get('/overview', ah(async (req, res) => {
 }));
 
 const NewAttempt = z.object({
-  mode: z.enum(['practice', 'category', 'mock', 'review', 'khor']),
+  mode: z.enum(['practice', 'category', 'mock', 'review', 'khor', 'year']),
+  year: z.coerce.number().int().min(2500).max(2700).optional().nullable(),
+  round: z.string().trim().max(40).optional().nullable(),
   category_id: z.coerce.number().int().positive().optional().nullable(),
   posting_id: z.coerce.number().int().positive().optional().nullable(),
   count: z.coerce.number().int().min(5).max(50).default(10),
@@ -79,9 +95,10 @@ r.post('/attempts', ah(async (req, res) => {
     if (!cat) throw new HttpError(404, 'ยังไม่มีแนวข้อสอบภาค ข. ของประกาศนี้', 'no_questions');
     body.category_id = cat.id;
   }
-  const run = () => createAttempt({ userId: req.user.id, mode: body.mode, categoryId: body.category_id || null, count: body.count });
+  if (body.mode === 'year' && !body.year) throw new HttpError(400, 'เลือกปีของข้อสอบ');
+  const run = () => createAttempt({ userId: req.user.id, mode: body.mode, categoryId: body.category_id || null, count: body.count, year: body.year || null, round: body.round || null });
   // Timed formats are the premium part of the free tier; practice and review stay unlimited.
-  const created = body.mode === 'mock' ? await withQuota(req.user.id, 'mock_exam', run)
+  const created = ['mock', 'year'].includes(body.mode) ? await withQuota(req.user.id, 'mock_exam', run)
     : body.mode === 'category' ? await withQuota(req.user.id, 'category_quiz', run)
       : await run();
   ok(res, created, 201);

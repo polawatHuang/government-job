@@ -63,7 +63,7 @@ function drawQuestion() {
   const revealed = q.correct != null;
   $('#qcard').innerHTML = `
     ${A.mode === 'khor' && idx === 0 ? '<p class="small muted" style="margin:0 0 8px">✦ แนวข้อสอบที่ AI สร้างจากวิชาในประกาศ และให้ AI อีกตัวตรวจคำตอบแล้ว ยังไม่ผ่านผู้เชี่ยวชาญ เจอข้อผิดกด "แจ้งข้อผิด" ได้</p>' : ''}
-    <div class="qcard__meta"><span class="chip">${esc(q.category_name)}</span><span class="chip">${'★'.repeat(q.difficulty)}${'☆'.repeat(3 - q.difficulty)}</span>${q.ai_made && A.mode !== 'khor' ? '<span class="chip" title="ข้อนี้ MiniMax แต่ง และ AI อีกรอบแก้โจทย์ได้ตรงเฉลย เจอข้อผิดกดแจ้งได้">✦ AI แต่ง · ตรวจแล้ว</span>' : ''}
+    <div class="qcard__meta"><span class="chip">${esc(q.category_name)}</span><span class="chip">${'★'.repeat(q.difficulty)}${'☆'.repeat(3 - q.difficulty)}</span>${q.ai_made && A.mode !== 'khor' ? '<span class="chip" title="ข้อนี้ MiniMax แต่ง และ AI อีกรอบแก้โจทย์ได้ตรงเฉลย เจอข้อผิดกดแจ้งได้">✦ AI แต่ง · ตรวจแล้ว</span>' : ''}${q.source ? `<span class="chip" title="ที่มาของข้อสอบ">ที่มา: ${esc(q.source)}</span>` : ''}
       ${instant ? '' : `<button class="chip chip--btn" id="flag" aria-pressed="${q.flagged}">${q.flagged ? '🚩 ทำเครื่องหมายแล้ว' : '🏳 ทำเครื่องหมาย'}</button>`}</div>
     <p class="qcard__stem">${esc(q.stem)}</p>
     <div class="choices" role="radiogroup">${q.choices.map((c, i) => {

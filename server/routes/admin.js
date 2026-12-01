@@ -222,6 +222,8 @@ r.post('/questions/generate', ah(async (req, res) => {
 
 const ManualQuestion = z.object({
   category_id: z.coerce.number().int().positive(),
+  exam_year: z.coerce.number().int().min(2500).max(2700).optional().nullable(), // พ.ศ. of a real ก.พ. paper
+  exam_round: z.string().trim().max(40).optional().nullable(),
   source_type: z.enum(['manual', 'public']).default('manual'),
   source_note: z.string().trim().max(500).optional(),
   license: z.string().trim().max(191).optional(),
@@ -231,15 +233,22 @@ const ManualQuestion = z.object({
 r.post('/questions', ah(async (req, res) => {
   const meta = ManualQuestion.parse(req.body);
   if (meta.source_type === 'public' && (!meta.source_note || !meta.license)) throw new HttpError(400, 'ข้อสอบจากแหล่งสาธารณะต้องระบุแหล่งที่มาและสิทธิ์การใช้งาน');
+  // A year's paper is someone else's work: always record where it came from and the permission to use it.
+  if (meta.exam_year && (!meta.source_note || !meta.license)) throw new HttpError(400, 'ข้อสอบตามปีต้องระบุแหล่งที่มาและสิทธิ์การใช้งาน');
   const list = Array.isArray(req.body.questions) ? req.body.questions.slice(0, 200) : [req.body];
+  const cats = new Map((await db('exam_categories').whereNot('subject', 'khor').select('id', 'slug')).map((c) => [c.slug, c.id]));
   const out = { created: 0, duplicates: 0, invalid: [] };
   for (const [i, item] of list.entries()) {
     try {
-      const r2 = await insertManualQuestion(item, { categoryId: meta.category_id, sourceType: meta.source_type, sourceNote: meta.source_note, license: meta.license, userId: req.user.id });
+      // A paper spans many topics: each item may name its own category ("category": "number-series").
+      const categoryId = item.category ? cats.get(String(item.category)) : meta.category_id;
+      if (!categoryId) throw new Error(`ไม่รู้จักหมวด ${item.category}`);
+      const examOrder = item.exam_order != null && Number.isInteger(Number(item.exam_order)) ? Number(item.exam_order) : null;
+      const r2 = await insertManualQuestion(item, { categoryId, sourceType: meta.source_type, sourceNote: meta.source_note, license: meta.license, userId: req.user.id, examYear: meta.exam_year || null, examRound: meta.exam_round || null, examOrder });
       if (r2.duplicate) out.duplicates++; else out.created++;
     } catch (e) { out.invalid.push({ index: i, error: e.issues?.[0]?.message || e.message }); }
   }
-  await audit(req, 'questions_add', `category:${meta.category_id}`, { created: out.created });
+  await audit(req, 'questions_add', `category:${meta.category_id}`, { created: out.created, exam_year: meta.exam_year || undefined, exam_round: meta.exam_round || undefined });
   ok(res, out, 201);
 }));
 

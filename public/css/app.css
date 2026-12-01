@@ -1086,3 +1086,26 @@ html, body { max-width: 100%; overflow-x: hidden; }
   .ib-msgs { padding: 12px; }
   .ib-compose { padding: 10px 12px; }
 }
+
+/* ---------- Exam page: exams by year + study notes ---------- */
+.linklike { background: none; border: 0; padding: 0; font: inherit; color: var(--brand); cursor: pointer; text-decoration: underline; }
+.year-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.year-card { display: grid; gap: 4px; align-content: start; text-align: left; padding: 14px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-strong); color: var(--text); font: inherit; cursor: pointer; transition: transform .2s, box-shadow .2s, border-color .2s; }
+.year-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); border-color: var(--brand); }
+.year-card__year { font-size: 1.35rem; font-weight: 700; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.year-card__round { font-weight: 600; }
+.year-card__subjects { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.year-card__subjects .chip { font-size: .7rem; padding: 2px 8px; }
+.note-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.note-card { display: grid; gap: 6px; align-content: start; text-align: left; padding: 16px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface-strong); color: var(--text); font: inherit; cursor: pointer; transition: transform .2s, box-shadow .2s; }
+.note-card:hover { transform: translateY(-3px); box-shadow: var(--shadow); }
+.note-card__icon { font-size: 1.5rem; }
+.note-card small { color: var(--text-2); font-size: .82rem; line-height: 1.45; }
+.note-modal .modal__body { max-height: 90dvh; overflow-y: auto; }
+.note-modal__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; position: sticky; top: -22px; margin: -22px -22px 0; padding: 22px 22px 10px; background: var(--bg-elev); z-index: 1; }
+.note-modal__head h2 { margin: 0; font-size: 1.25rem; }
+.note-body section { margin-top: 18px; }
+.note-body h3 { margin: 0 0 6px; font-size: 1.02rem; color: var(--brand); }
+.note-body p { margin: 6px 0; line-height: 1.7; }
+.note-body ul, .note-body ol { margin: 6px 0; padding-left: 1.3em; line-height: 1.7; }
+.note-body li + li { margin-top: 3px; }

@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/app.css?v=14">
+<link rel="stylesheet" href="/css/app.css?v=15">
 </head>
 <body data-page="exam">
 <div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -42,6 +42,24 @@
       <a class="mode-card reveal" href="/exam-offline.html"><span class="mode-card__icon">📴</span><strong>ฝึกออฟไลน์</strong><small>ดาวน์โหลด 30 ข้อไว้ฝึกตอนไม่มีเน็ต</small></a>
     </div>
   </section>
+
+  <section class="section card reveal" id="years" aria-labelledby="years-title">
+    <div class="section__head"><h2 id="years-title">📅 ข้อสอบตามปี</h2><span class="small muted" id="years-meta"></span></div>
+    <div id="years-body"><div class="skel"></div></div>
+  </section>
+
+  <section class="section" id="notes" aria-labelledby="notes-title">
+    <div class="section__head reveal"><h2 id="notes-title">📘 สรุปเนื้อหาภาค ก.</h2><span class="small muted">อ่านก่อนฝึก จำง่ายขึ้น</span></div>
+    <div class="note-grid" id="notes-body"></div>
+  </section>
+
+  <dialog class="modal note-modal" id="note-modal" aria-labelledby="note-title">
+    <article class="modal__body">
+      <div class="note-modal__head"><h2 id="note-title"></h2><button class="btn btn--ghost btn--sm" data-close aria-label="ปิด">✕</button></div>
+      <div class="note-body" id="note-body"></div>
+      <p class="small muted" style="margin-top:16px">สรุปโดยทีมสอบติด.ไทย กฎหมายอาจมีการแก้ไข ตรวจกับตัวบทล่าสุดก่อนสอบ</p>
+    </article>
+  </dialog>
 
   <section class="command hidden" id="game-box"></section>
 

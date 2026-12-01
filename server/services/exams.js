@@ -13,6 +13,28 @@ export const PASS_PERCENT = 60;
  */
 export const MOCK_BLUEPRINT = { total: 50, minutes: 60, shares: { analytic: 0.5, english: 0.25, civil: 0.25 } };
 export const LEITNER_DAYS = [1, 3, 7, 16, 35];
+/** Full ภาค ก. paper (current format): 100 questions in 3 hours. Used to time a year's paper. */
+export const FULL_PAPER = { total: 100, minutes: 180 };
+
+/** Exam years/rounds that have approved questions tagged with them, newest first. */
+export async function yearSets() {
+  const rows = await db('questions as q').join('exam_categories as c', 'c.id', 'q.category_id')
+    .where('q.status', 'approved').whereNotNull('q.exam_year')
+    .select('q.exam_year', 'q.exam_round', 'c.subject').count({ n: 'q.id' })
+    .groupBy('q.exam_year', 'q.exam_round', 'c.subject');
+  const sets = new Map();
+  for (const r of rows) {
+    const key = `${r.exam_year}|${r.exam_round || ''}`;
+    if (!sets.has(key)) sets.set(key, { year: Number(r.exam_year), round: r.exam_round || null, total: 0, by_subject: {} });
+    const s = sets.get(key);
+    s.total += Number(r.n);
+    s.by_subject[r.subject] = Number(r.n);
+  }
+  return [...sets.values()]
+    .map((s) => ({ ...s, title: yearTitle(s.year, s.round), minutes: Math.max(10, Math.round((FULL_PAPER.minutes * s.total) / FULL_PAPER.total)) }))
+    .sort((a, b) => b.year - a.year || String(a.round || '').localeCompare(String(b.round || ''), 'th'));
+}
+export const yearTitle = (year, round) => `ข้อสอบ ก.พ. ปี ${year}${round ? ` (${round})` : ''}`;
 
 export function shuffle(arr) {
   const a = [...arr];
@@ -56,7 +78,7 @@ export async function dueReviewIds(userId, limit = 20) {
     .orderBy('s.next_review_at').limit(limit).select('s.question_id')).map((r) => r.question_id);
 }
 
-export async function createAttempt({ userId, mode, categoryId = null, count = 10 }) {
+export async function createAttempt({ userId, mode, categoryId = null, count = 10, year = null, round = null }) {
   let ids = [];
   let title = 'ฝึกทำข้อสอบ';
   let timeLimit = null;
@@ -83,11 +105,21 @@ export async function createAttempt({ userId, mode, categoryId = null, count = 1
   } else if (mode === 'khor') {
     ids = await pickQuestions({ categoryId, count, statuses: ['approved', 'ai_verified'] });
     title = category?.name_th || 'ภาค ข.';
+  } else if (mode === 'year') {
+    // One year's paper, in the paper's own order (analytic → English → civil when no order is stored).
+    const q = db('questions as q').join('exam_categories as c', 'c.id', 'q.category_id')
+      .where('q.status', 'approved').where('q.exam_year', year).select('q.id');
+    if (round) q.where('q.exam_round', round); else q.whereNull('q.exam_round');
+    const rows = await q.orderByRaw("CASE c.subject WHEN 'analytic' THEN 0 WHEN 'english' THEN 1 ELSE 2 END")
+      .orderByRaw('CASE WHEN q.exam_order IS NULL THEN 1 ELSE 0 END').orderBy('q.exam_order').orderBy('q.id');
+    ids = rows.map((r) => r.id).slice(0, 200);
+    title = yearTitle(year, round);
+    timeLimit = Math.max(600, Math.round((FULL_PAPER.minutes * 60 * ids.length) / FULL_PAPER.total));
   } else if (mode === 'review') {
     ids = await dueReviewIds(userId, count);
     title = 'ทบทวนข้อที่เคยผิด';
   }
-  if (!ids.length) throw Object.assign(new Error(mode === 'review' ? 'ยังไม่มีข้อที่ต้องทบทวนวันนี้ เก่งมาก!' : 'ยังไม่มีข้อสอบในหมวดนี้'), { status: 404, code: 'no_questions' });
+  if (!ids.length) throw Object.assign(new Error(mode === 'review' ? 'ยังไม่มีข้อที่ต้องทบทวนวันนี้ เก่งมาก!' : mode === 'year' ? 'ยังไม่มีข้อสอบของปีนี้ในระบบ' : 'ยังไม่มีข้อสอบในหมวดนี้'), { status: 404, code: 'no_questions' });
 
   const items = ids.map((qid) => ({ qid, order: shuffle([0, 1, 2, 3]) }));
   const started = new Date();
@@ -125,6 +157,7 @@ export async function attemptView(a) {
     return {
       id: qid, category_name: row.category_name, subject: row.subject, difficulty: row.difficulty, stem: q.stem, choices: shownChoices,
       ai_made: row.source_type === 'ai_generated',
+      source: row.exam_year ? row.source_note : null, // attribution for questions from a year's paper
       chosen: ans?.chosen_index != null ? order.indexOf(ans.chosen_index) : null,
       flagged: Boolean(ans?.flagged),
       ...(reveal ? { correct: order.indexOf(row.answer_index), is_correct: Boolean(ans?.is_correct), explanation: row.explanation } : {}),

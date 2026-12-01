@@ -210,6 +210,7 @@ async function renderQuestions() {
       <section class="card">
         <h2>เพิ่ม/นำเข้าข้อสอบเอง</h2>
         <p class="small muted">วาง JSON: <code>[{"stem","choices":[4 ข้อ],"answer_index":0-3,"explanation","difficulty":1-3}]</code> ข้อสอบจากแหล่งสาธารณะต้องระบุแหล่งที่มาและสิทธิ์</p>
+        <p class="small muted">📅 <b>ข้อสอบตามปี</b>: ใส่ปีและรอบด้านล่าง แต่ละข้อใส่ <code>"category":"number-series"</code> และ <code>"exam_order":1</code> ได้ ต้องระบุแหล่งที่มาและสิทธิ์การใช้งานทุกครั้ง ผู้เรียนจะเลือกทำทั้งชุดได้ที่หน้าฝึกสอบเมื่อข้อสอบผ่านการอนุมัติ</p>
         <form id="import-form">
           <label class="field"><span>หมวด</span><select class="select" name="category_id">${catOptions}</select></label>
           <div class="form-grid">
@@ -217,6 +218,10 @@ async function renderQuestions() {
             <label class="field"><span>สิทธิ์การใช้</span><input class="input" name="license" placeholder="เช่น ได้รับอนุญาต/สาธารณสมบัติ"></label>
           </div>
           <label class="field"><span>แหล่งที่มา</span><input class="input" name="source_note" placeholder="URL หรือชื่อเอกสาร"></label>
+          <div class="form-grid">
+            <label class="field"><span>ปีข้อสอบ (พ.ศ.)</span><input class="input" name="exam_year" inputmode="numeric" placeholder="เช่น 2569 (เว้นว่างถ้าไม่ใช่ข้อสอบตามปี)"></label>
+            <label class="field"><span>รอบ</span><input class="input" name="exam_round" maxlength="40" placeholder="เช่น Paper & Pencil"></label>
+          </div>
           <label class="field"><span>JSON</span><textarea class="input" name="json" rows="4" required></textarea></label>
           <button class="btn btn--ghost btn--block">นำเข้า</button>
         </form>
@@ -272,7 +277,7 @@ async function renderQuestions() {
     let list;
     try { list = JSON.parse(f.json.value); if (!Array.isArray(list)) list = [list]; } catch { toast('JSON ไม่ถูกต้อง', 'error'); return; }
     try {
-      const r = await api('/admin/questions', { method: 'POST', body: { category_id: Number(f.category_id.value), source_type: f.source_type.value, source_note: f.source_note.value || undefined, license: f.license.value || undefined, questions: list } });
+      const r = await api('/admin/questions', { method: 'POST', body: { category_id: Number(f.category_id.value), source_type: f.source_type.value, source_note: f.source_note.value || undefined, license: f.license.value || undefined, exam_year: f.exam_year.value ? Number(f.exam_year.value) : undefined, exam_round: f.exam_round.value.trim() || undefined, questions: list } });
       toast(`นำเข้า ${r.created} ข้อ ซ้ำ ${r.duplicates}${r.invalid.length ? ` ผิดรูปแบบ ${r.invalid.length}` : ''}`);
       renderQuestions();
     } catch (ex) { toast(ex.message, 'error'); }

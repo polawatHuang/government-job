@@ -89,7 +89,7 @@ export async function generateQuestions({ categoryId, difficulty = 2, count = 5,
   return results;
 }
 
-export async function insertManualQuestion(input, { categoryId, sourceType, sourceNote, license, userId, status = 'needs_review' }) {
+export async function insertManualQuestion(input, { categoryId, sourceType, sourceNote, license, userId, status = 'needs_review', examYear = null, examRound = null, examOrder = null }) {
   const q = QuestionInput.parse(input);
   const content_hash = questionHash(q.stem, q.choices);
   if (await db('questions').where({ content_hash }).first('id')) return { duplicate: true };
@@ -97,6 +97,7 @@ export async function insertManualQuestion(input, { categoryId, sourceType, sour
     category_id: categoryId, difficulty: q.difficulty, stem: q.stem, choices: JSON.stringify(q.choices),
     answer_index: q.answer_index, explanation: q.explanation || null, source_type: sourceType,
     source_note: sourceNote || null, license: license || null, status, content_hash, created_by: userId,
+    exam_year: examYear || null, exam_round: examRound || null, exam_order: examOrder ?? null,
     ...(status === 'approved' ? { approved_at: now() } : {}),
   });
   return { id: typeof id === 'object' ? id.id : id };
