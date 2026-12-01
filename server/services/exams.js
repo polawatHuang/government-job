@@ -49,6 +49,9 @@ export function shuffle(arr) {
   return a;
 }
 
+/** Questions whose answers follow the exam's fixed order (e.g. "ข้อสรุปทั้งสองเป็นจริง…") must not be shuffled. */
+export const keepsOrder = (choices) => choices.length === 4 && choices.every((c) => String(c).startsWith('ข้อสรุป'));
+
 /** Map an index the user saw back to the original choice index. */
 export const toOriginalIndex = (order, shownIndex) => order[shownIndex];
 
@@ -125,7 +128,9 @@ export async function createAttempt({ userId, mode, categoryId = null, count = 1
   }
   if (!ids.length) throw Object.assign(new Error(mode === 'review' ? 'ยังไม่มีข้อที่ต้องทบทวนวันนี้ เก่งมาก!' : mode === 'year' ? 'ยังไม่มีข้อสอบของปีนี้ในระบบ' : 'ยังไม่มีข้อสอบในหมวดนี้'), { status: 404, code: 'no_questions' });
 
-  const items = ids.map((qid) => ({ qid, order: shuffle([0, 1, 2, 3]) }));
+  // Condition questions ("ข้อสรุป…") keep the exam's fixed answer order; other questions get a per-user shuffle.
+  const fixed = new Set((await db('questions').whereIn('id', ids).select('id', 'choices')).filter((q) => keepsOrder(parseJson(q.choices, []))).map((q) => q.id));
+  const items = ids.map((qid) => ({ qid, order: fixed.has(qid) ? [0, 1, 2, 3] : shuffle([0, 1, 2, 3]) }));
   const started = new Date();
   const [id] = await db('exam_attempts').insert({
     user_id: userId, mode, category_id: categoryId, title, items: JSON.stringify(items),

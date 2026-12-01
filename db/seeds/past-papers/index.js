@@ -47,9 +47,10 @@ function handItem(R, slug, [difficulty, stem, choices, answer, explanation]) {
  * Build every set. `taken` holds content hashes already in the bank (e.g. the starter questions) so nothing repeats.
  * hash(stem, choices) must match server/services/questions.js questionHash.
  */
-export function buildPastPapers({ hash, taken = new Set() } = {}) {
+/** How the hand-written banks are shared out among the 15 sets (deterministic; v2 reuses the slots of the sets it replaces). */
+export function dealBanks() {
   const R0 = G.rng('past-papers-v1');
-  const dealt = {
+  return {
     grammar: deal(R0, GRAMMAR, 10, (x) => x[0]),
     conversation: deal(R0, CONVERSATION, 5, (x) => x[0]),
     reading: deal(R0, READING, 1, (x) => x.lv),
@@ -57,6 +58,10 @@ export function buildPastPapers({ hash, taken = new Set() } = {}) {
     thaiUsage: deal(R0, THAI_USAGE, 3, (x) => x[0]),
     civil: Object.fromEntries(LAWS.map((l) => [l.slug, deal(R0, CIVIL_DIRECT.filter((q) => q[0] === l.slug), 2, (x) => x[1])])),
   };
+}
+
+export function buildPastPapers({ hash, taken = new Set() } = {}) {
+  const dealt = dealBanks();
   const seen = new Set(taken);
   const all = [];
 

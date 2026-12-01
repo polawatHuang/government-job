@@ -9,7 +9,8 @@ await useTestDb('papers', { SMTP_HOST: '', MINIMAX_API_KEY: '' });
 const { db } = await import('../server/db.js');
 const { createApp } = await import('../server/app.js');
 const { CATEGORIES } = await import('../db/seeds/exam-categories.js');
-const { importPastPapers } = await import('../db/seeds/past-papers/rows.js');
+const { importPastPapers, importPastPapersV2 } = await import('../db/seeds/past-papers/rows.js');
+const { PAIR4 } = await import('../db/seeds/past-papers/generators-v2.js');
 
 const dir = path.resolve('db/migrations');
 let server;
@@ -17,7 +18,7 @@ let base;
 let cookie;
 
 before(async () => {
-  // Bring the schema to 014, add categories (as a live site has), then run 015.
+  // Bring the schema to 014, add categories (as a live site has), then run 015 and 016.
   const files = (await db.migrate.list({ directory: dir, loadExtensions: ['.js'] }))[1].map((m) => m.file);
   for (const f of files) { if (f.includes('_015_')) break; await db.migrate.up({ directory: dir, loadExtensions: ['.js'], name: f }); }
   let sort = 0;
@@ -35,10 +36,15 @@ const api = async (method, url, body) => {
   return { status: r.status, json: await r.json() };
 };
 
-test('migration adds 1,500 approved questions in 15 sets, and re-running adds nothing', async () => {
-  const [{ n }] = await db('questions').whereNotNull('exam_year').where({ status: 'approved' }).count({ n: '*' });
-  assert.equal(Number(n), 1500);
+test('15 sets of 100 are live: v1 for 2559–2566, v2 for 2567–2569 (v1 of those years retired); re-running adds nothing', async () => {
+  const count = async (w) => Number((await db('questions').whereNotNull('exam_year').where(w).count({ n: '*' }))[0].n);
+  assert.equal(await count({ status: 'approved' }), 1500);
+  assert.equal(await count({ status: 'retired' }), 500);
+  assert.equal(await count({ status: 'approved', exam_year: 2569 }), 100);
+  const v2 = await db('questions').where({ exam_year: 2569, status: 'approved' }).first('source_note');
+  assert.match(v2.source_note, /รุ่นปรับปรุง/);
   assert.deepEqual(await importPastPapers(db), { added: 0 });
+  assert.deepEqual(await importPastPapersV2(db), { added: 0, retired: 0 });
 });
 
 test('the practice page lists every year as แนวข้อสอบ, newest first', async () => {
@@ -64,16 +70,21 @@ test('sitting the 2569 paper: 100 questions in paper order, 3 hours, graded on s
   assert.equal(a.questions[0].subject, 'analytic');
   assert.equal(a.questions[99].subject, 'civil');
   assert.equal(a.questions[0].source, null, 'our own sets carry no third-party attribution');
+  const sym = a.questions.filter((q) => q.subject === 'analytic' && q.choices.every((c) => PAIR4.includes(c)));
+  assert.ok(sym.length >= 20, 'v2: condition questions use the exam\'s four answers');
+  for (const q of sym) assert.deepEqual(q.choices, PAIR4, 'answers 1–4 stay in the exam order (not shuffled)');
   const done = await api('POST', `/api/exam/attempts/${a.id}/submit`);
   assert.equal(done.status, 200);
   assert.equal(done.json.data.total, 100);
 });
 
-test('rolling back 015 removes only these sets', async () => {
+test('rolling back 016 removes v2 and brings the v1 sets of 2567–2569 back', async () => {
   const before = Number((await db('questions').count({ n: '*' }))[0].n);
   await db.migrate.down({ directory: dir, loadExtensions: ['.js'] });
   const after = Number((await db('questions').count({ n: '*' }))[0].n);
-  assert.equal(before - after, 1500);
+  assert.equal(before - after, 500);
+  assert.equal(Number((await db('questions').where({ exam_year: 2569, status: 'approved' }).count({ n: '*' }))[0].n), 100);
+  assert.equal(Number((await db('questions').where({ status: 'retired' }).count({ n: '*' }))[0].n), 0);
   await db.migrate.latest({ directory: dir, loadExtensions: ['.js'] });
-  assert.equal(Number((await db('questions').whereNotNull('exam_year').count({ n: '*' }))[0].n), 1500);
+  assert.equal(Number((await db('questions').whereNotNull('exam_year').where({ status: 'approved' }).count({ n: '*' }))[0].n), 1500);
 });
