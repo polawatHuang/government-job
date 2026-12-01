@@ -293,3 +293,43 @@ export function math2(R, level) {
   }
   throw new Error('math2 failed');
 }
+
+// ================================================================ โอเปอเรต (ปี 2570: ข้อสอบชุด 5 ข้อ)
+const OPS2570 = [
+  (R) => { const a = R.int(2, 3); const x = R.int(2, 6); const y = R.int(2, 6); const z = R.int(2, 6); const inner = a * x + y; const ans = a * inner + z; return { stem: `กำหนดให้ A*B = ${a}A + B จงหาค่าของ (${x}*${y})*${z}`, ans, why: `${x}*${y} = ${a}×${x} + ${y} = ${inner} แล้ว ${inner}*${z} = ${a}×${inner} + ${z} = ${ans}` }; },
+  (R) => { const x = R.int(3, 9); const y = R.int(1, 20); const ans = x * x - y; return ans > 0 ? { stem: `กำหนดให้ A#B = A² − B จงหาค่าของ ${x}#${y}`, ans, why: `${x}² − ${y} = ${x * x} − ${y} = ${ans}` } : null; },
+  (R) => { const x = 2 * R.int(1, 8); const y = 2 * R.int(1, 8); const z = 2 * R.int(1, 8); const m = (x + y) / 2; const ans = (m + z) / 2; return Number.isInteger(ans) ? { stem: `กำหนดให้ A⊕B = (A + B) ÷ 2 จงหาค่าของ (${x}⊕${y})⊕${z}`, ans, why: `${x}⊕${y} = ${m} แล้ว ${m}⊕${z} = (${m} + ${z}) ÷ 2 = ${ans}` } : null; },
+  (R) => { const b = R.int(2, 5); const x = R.int(4, 12); const rhs = x * b - x - b; return rhs > 0 ? { stem: `กำหนดให้ A*B = AB − A − B ถ้า x*${b} = ${rhs} แล้ว x มีค่าเท่าใด`, ans: x, why: `x*${b} = ${b}x − x − ${b} = ${b - 1}x − ${b} = ${rhs} จึงได้ x = (${rhs} + ${b}) ÷ ${b - 1} = ${x}` } : null; },
+  (R) => { const x = R.int(2, 6); const y = R.int(1, 5); const z = R.int(1, 9); const d = x + 2 * y; const ans = 2 * d - z; return ans > 0 ? { stem: `กำหนดให้ a∆b = a + 2b และ a∇b = 2a − b จงหาค่าของ (${x}∆${y})∇${z}`, ans, why: `${x}∆${y} = ${x} + 2×${y} = ${d} แล้ว ${d}∇${z} = 2×${d} − ${z} = ${ans}` } : null; },
+  (R) => { const x = R.int(2, 3); const y = R.int(2, 3); const z = 2; const inner = x ** y; const ans = inner ** z; return { stem: `กำหนดให้ A*B = A^B (A ยกกำลัง B) จงหาค่าของ (${x}*${y})*${z}`, ans, why: `${x}*${y} = ${x}^${y} = ${inner} แล้ว ${inner}*${z} = ${inner}^${z} = ${ans}` }; },
+  (R) => { const k = R.int(2, 5); const x = R.int(3, 9); const y = R.int(2, 8); const ans = k * (x + y) - x * y; return ans > 0 ? { stem: `กำหนดให้ A◇B = ${k}(A + B) − AB จงหาค่าของ ${x}◇${y}`, ans, why: `${k}(${x} + ${y}) − ${x}×${y} = ${k * (x + y)} − ${x * y} = ${ans}` } : null; },
+];
+export function operation(R, level) {
+  for (let t = 0; t < 300; t++) {
+    const q = R.pick(OPS2570)(R);
+    if (!q || !Number.isInteger(q.ans) || q.ans < 2) continue;
+    const sp = Math.max(1, Math.round(q.ans * 0.1));
+    const alt = [q.ans + sp, q.ans - sp, q.ans + 2 * sp, q.ans - 2 * sp, q.ans + 1, q.ans - 1].filter((x) => x > 0 && x !== q.ans);
+    const { choices, answer_index } = choicesFrom(R, fmt(q.ans), alt.map(fmt));
+    return { slug: 'math-problems', difficulty: Math.max(2, level), stem: q.stem, choices, answer_index, explanation: q.why };
+  }
+  throw new Error('operation failed');
+}
+
+// ================================================================ เรียงลำดับข้อความ (ปี 2570)
+const TH_LABELS = ['ก', 'ข', 'ค', 'ง'];
+/** `parts` are written in the correct order; labels are shuffled and the key is the label sequence of that order. */
+export function ordering(R, item) {
+  const labelOf = R.shuffle([0, 1, 2, 3]); // labelOf[i] = label index shown for part i
+  const shown = [0, 1, 2, 3].map((l) => item.parts[labelOf.indexOf(l)]);
+  const key = [0, 1, 2, 3].map((i) => TH_LABELS[labelOf[i]]).join(' ');
+  const perms = [];
+  const all = (a, p = []) => (a.length ? a.forEach((x, i) => all([...a.slice(0, i), ...a.slice(i + 1)], [...p, x])) : perms.push(p.join(' ')));
+  all(TH_LABELS);
+  const { choices, answer_index } = choicesFrom(R, key, perms.filter((p) => p !== key));
+  return {
+    slug: 'thai-usage', difficulty: item.lv,
+    stem: `ข้อใดเรียงลำดับข้อความต่อไปนี้ได้ถูกต้องและสัมพันธ์กันที่สุด\n${shown.map((s, i) => `${TH_LABELS[i]}. ${s}`).join('\n')}`,
+    choices, answer_index, explanation: `ลำดับที่ถูกคือ ${key}: ${item.why}`,
+  };
+}

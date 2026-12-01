@@ -1,4 +1,4 @@
-// Migration 015 loads the 15 แนวข้อสอบ sets into a database that already has exam categories (production case).
+// Migrations 015–019 load the 16 แนวข้อสอบ sets into a database that already has exam categories (production case).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -9,7 +9,8 @@ await useTestDb('papers', { SMTP_HOST: '', MINIMAX_API_KEY: '' });
 const { db } = await import('../server/db.js');
 const { createApp } = await import('../server/app.js');
 const { CATEGORIES } = await import('../db/seeds/exam-categories.js');
-const { importConditionFixes, importPastPapers, importPastPapersV2 } = await import('../db/seeds/past-papers/rows.js');
+const { criminalPracticeRows, importConditionFixes, importCriminalAnd2570, importPastPapers, importPastPapersV2 } = await import('../db/seeds/past-papers/rows.js');
+const { CRIMINAL_SLUG } = await import('../db/seeds/past-papers/criminal.js');
 const { PAIR4 } = await import('../db/seeds/past-papers/generators-v2.js');
 
 const dir = path.resolve('db/migrations');
@@ -22,7 +23,8 @@ before(async () => {
   const files = (await db.migrate.list({ directory: dir, loadExtensions: ['.js'] }))[1].map((m) => m.file);
   for (const f of files) { if (f.includes('_015_')) break; await db.migrate.up({ directory: dir, loadExtensions: ['.js'], name: f }); }
   let sort = 0;
-  for (const [slug, subject, name_th, icon, description] of CATEGORIES) await db('exam_categories').insert({ slug, subject, name_th, icon, description, sort: sort++ });
+  // A live site predates the criminal-law category: migration 019 must add it.
+  for (const [slug, subject, name_th, icon, description] of CATEGORIES.filter((c) => c[0] !== CRIMINAL_SLUG)) await db('exam_categories').insert({ slug, subject, name_th, icon, description, sort: sort++ });
   await db.migrate.latest({ directory: dir, loadExtensions: ['.js'] });
   server = createApp().listen(0);
   base = `http://127.0.0.1:${server.address().port}`;
@@ -36,9 +38,10 @@ const api = async (method, url, body) => {
   return { status: r.status, json: await r.json() };
 };
 
-test('15 sets of 100 are live: v1 for 2559–2566, v2 for 2567–2569 (v1 of those years retired); re-running adds nothing', async () => {
+test('16 sets of 100 are live: v1 for 2559–2566, v2 for 2567–2569 (v1 of those years retired), 2570; re-running adds nothing', async () => {
   const count = async (w) => Number((await db('questions').whereNotNull('exam_year').where(w).count({ n: '*' }))[0].n);
-  assert.equal(await count({ status: 'approved' }), 1500);
+  assert.equal(await count({ status: 'approved' }), 1600);
+  assert.equal(await count({ status: 'approved', exam_year: 2570 }), 100);
   assert.equal(await count({ status: 'retired' }), 600, '500 v1 questions of 2567–2569 + 100 old-format condition questions');
   assert.equal(await count({ status: 'approved', exam_year: 2569 }), 100);
   const v2 = await db('questions').where({ exam_year: 2569, status: 'approved' }).first('source_note');
@@ -46,6 +49,20 @@ test('15 sets of 100 are live: v1 for 2559–2566, v2 for 2567–2569 (v1 of tho
   assert.deepEqual(await importPastPapers(db), { added: 0 });
   assert.deepEqual(await importPastPapersV2(db), { added: 0, retired: 0 });
   assert.deepEqual(await importConditionFixes(db), { added: 0, retired: 0 });
+  assert.deepEqual(await importCriminalAnd2570(db), { practice: 0, paper: 0 });
+});
+
+test('criminal-law category: added by 019 with its own study note and practice questions', async () => {
+  const cat = await db('exam_categories').where({ slug: CRIMINAL_SLUG }).first();
+  assert.ok(cat);
+  assert.equal(cat.subject, 'civil');
+  const practice = Number((await db('questions').where({ category_id: cat.id, status: 'approved' }).whereNull('exam_year').count({ n: '*' }))[0].n);
+  assert.equal(practice, criminalPracticeRows().length);
+  assert.ok(await db('study_notes').where({ slug: 'criminal-office-147-166', status: 'published' }).first());
+  const { categories } = (await api('GET', '/api/exam/categories')).json.data;
+  const listed = categories.find((c) => c.slug === CRIMINAL_SLUG);
+  assert.ok(listed);
+  assert.ok(listed.question_count >= practice + 4, 'practice bank + the 4 questions in the 2570 paper');
 });
 
 test('2559–2566: each set keeps 100 questions; its 10 condition questions use the exam format', async () => {
@@ -65,11 +82,12 @@ test('2559–2566: each set keeps 100 questions; its 10 condition questions use 
 
 test('the practice page lists every year as แนวข้อสอบ, newest first', async () => {
   const { sets } = (await api('GET', '/api/exam/years')).json.data;
-  assert.equal(sets.length, 15);
-  assert.deepEqual([...new Set(sets.map((s) => s.year))], [2569, 2568, 2567, 2566, 2565, 2564, 2563, 2562, 2561, 2560, 2559]);
+  assert.equal(sets.length, 16);
+  assert.deepEqual([...new Set(sets.map((s) => s.year))], [2570, 2569, 2568, 2567, 2566, 2565, 2564, 2563, 2562, 2561, 2560, 2559]);
   assert.ok(sets.every((s) => s.original && s.total === 100 && s.minutes === 180));
   assert.ok(sets.every((s) => s.by_subject.analytic === 50 && s.by_subject.english === 25 && s.by_subject.civil === 25));
-  assert.equal(sets[0].title, 'แนวข้อสอบ ก.พ. ปี 2569 (Paper & Pencil)');
+  assert.equal(sets[0].title, 'แนวข้อสอบ ก.พ. ปี 2570 (โครงสร้างใหม่)');
+  assert.equal(sets[1].title, 'แนวข้อสอบ ก.พ. ปี 2569 (Paper & Pencil)');
   assert.equal(sets.find((s) => s.year === 2559).title, 'แนวข้อสอบ ก.พ. ปี 2559');
 });
 
@@ -94,8 +112,12 @@ test('sitting the 2569 paper: 100 questions in paper order, 3 hours, graded on s
   assert.equal(done.json.data.total, 100);
 });
 
-test('rolling back 017 then 016 restores the earlier questions', async () => {
+test('rolling back 019, 017 then 016 restores the earlier questions', async () => {
   const total = async () => Number((await db('questions').count({ n: '*' }))[0].n);
+  const start = await total();
+  await db.migrate.down({ directory: dir, loadExtensions: ['.js'], name: '20261213_019_criminal_and_2570.js' });
+  assert.equal(start - (await total()), 100 + criminalPracticeRows().length);
+  assert.equal(await db('exam_categories').where({ slug: CRIMINAL_SLUG }).first(), undefined);
   const before = await total();
   await db.migrate.down({ directory: dir, loadExtensions: ['.js'], name: '20261211_017_condition_format.js' });
   assert.equal(before - (await total()), 100);
@@ -106,5 +128,5 @@ test('rolling back 017 then 016 restores the earlier questions', async () => {
   assert.equal(Number((await db('questions').where({ exam_year: 2569, status: 'approved' }).count({ n: '*' }))[0].n), 100);
   assert.equal(Number((await db('questions').where({ status: 'retired' }).count({ n: '*' }))[0].n), 0);
   await db.migrate.latest({ directory: dir, loadExtensions: ['.js'] });
-  assert.equal(Number((await db('questions').whereNotNull('exam_year').where({ status: 'approved' }).count({ n: '*' }))[0].n), 1500);
+  assert.equal(Number((await db('questions').whereNotNull('exam_year').where({ status: 'approved' }).count({ n: '*' }))[0].n), 1600);
 });

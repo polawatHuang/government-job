@@ -124,3 +124,67 @@ export async function importConditionFixes(knex) {
   if (fresh.length) await knex('questions').insert(fresh).onConflict('content_hash').ignore();
   return { added: fresh.length, retired };
 }
+
+// ================================================================ ประมวลกฎหมายอาญา (หมวดใหม่) + แนวข้อสอบปี 2570
+import { buildPaper2570, criminalPractice, PAPER_NOTE_2570, SET_2570 } from './index-2570.js';
+import { CRIMINAL_CATEGORY, CRIMINAL_NOTE, CRIMINAL_SLUG } from './criminal.js';
+export const CRIMINAL_BANK_NOTE = 'แนวข้อสอบต้นฉบับโดยทีมงานสอบติด.ไทย หมวดประมวลกฎหมายอาญา ความผิดต่อตำแหน่งหน้าที่ราชการ (ไม่ใช่ข้อสอบจริงของ ก.พ.)';
+
+let cacheCrim;
+export function criminalPracticeRows() {
+  if (cacheCrim) return cacheCrim;
+  cacheCrim = criminalPractice().map(([difficulty, stem, choices, answer_index, explanation]) => {
+    const v = QuestionInput.parse({ stem, choices, answer_index, explanation, difficulty });
+    return { slug: CRIMINAL_SLUG, ...v, content_hash: questionHash(v.stem, v.choices) };
+  });
+  return cacheCrim;
+}
+
+let cache2570;
+export function pastPaperRows2570() {
+  if (cache2570) return cache2570;
+  const slugs = new Set(CATEGORIES.map(([slug]) => slug));
+  const taken = new Set([
+    ...[...QUESTION_BANK, ...DEMO_QUESTIONS].map((q) => questionHash(q[2], q[3])),
+    ...pastPaperRows().map((r) => r.content_hash), ...pastPaperRowsV2().map((r) => r.content_hash),
+    ...pastPaperRowsCond().map((r) => r.content_hash), ...criminalPracticeRows().map((r) => r.content_hash),
+  ]);
+  const rows = buildPaper2570({ hash: questionHash, taken }).map((q) => {
+    if (!slugs.has(q.slug)) throw new Error(`2570: ไม่รู้จักหมวด ${q.slug}`);
+    const v = QuestionInput.parse({ stem: q.stem, choices: q.choices, answer_index: q.answer_index, explanation: q.explanation, difficulty: q.difficulty });
+    return { ...q, ...v, content_hash: questionHash(v.stem, v.choices) };
+  });
+  if (rows.length !== 100 || new Set(rows.map((r) => r.content_hash)).size !== 100) throw new Error('2570 ต้องมี 100 ข้อไม่ซ้ำ');
+  cache2570 = rows;
+  return rows;
+}
+
+/** Adds the criminal-law category (on a database that already has categories), its study note, practice questions and the 2570 paper. */
+export async function importCriminalAnd2570(knex) {
+  const existing = await knex('exam_categories').select('id', 'slug', 'sort');
+  if (!existing.length) return { skipped: 'ยังไม่มีหมวดข้อสอบ (npm run seed จะเพิ่มให้)' };
+  if (!existing.some((c) => c.slug === CRIMINAL_SLUG)) {
+    const [slug, subject, name_th, icon, description] = CRIMINAL_CATEGORY;
+    await knex('exam_categories').insert({ slug, subject, name_th, icon, description, sort: Math.max(...existing.map((c) => c.sort || 0)) + 1 }).onConflict('slug').ignore();
+  }
+  if (await knex.schema.hasTable('study_notes')) {
+    const [slug, category_slug, subject, title, summary, body] = CRIMINAL_NOTE;
+    const sort = Number((await knex('study_notes').max({ m: 'sort' }).first())?.m || 0) + 1;
+    await knex('study_notes').insert({ slug, category_slug, subject, title, summary, body, sort }).onConflict('slug').ignore();
+  }
+  const cats = Object.fromEntries((await knex('exam_categories').select('id', 'slug')).map((c) => [c.slug, c.id]));
+  const have = new Set(await knex('questions').pluck('content_hash'));
+  const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
+  const practice = criminalPracticeRows().filter((r) => !have.has(r.content_hash)).map((r) => ({
+    category_id: cats[CRIMINAL_SLUG], difficulty: r.difficulty, stem: r.stem, choices: JSON.stringify(r.choices), answer_index: r.answer_index,
+    explanation: r.explanation, source_type: 'manual', source_note: CRIMINAL_BANK_NOTE, license: PAPER_LICENSE, status: 'approved', content_hash: r.content_hash, approved_at: now,
+  }));
+  const paper = pastPaperRows2570().filter((r) => !have.has(r.content_hash)).map((r) => ({
+    category_id: cats[r.slug], difficulty: r.difficulty, stem: r.stem, choices: JSON.stringify(r.choices), answer_index: r.answer_index,
+    explanation: r.explanation, source_type: 'manual', source_note: PAPER_NOTE_2570, license: PAPER_LICENSE, status: 'approved',
+    content_hash: r.content_hash, exam_year: r.exam_year, exam_round: r.exam_round, exam_order: r.exam_order, approved_at: now,
+  }));
+  for (const chunk of [practice, ...[0, 50].map((i) => paper.slice(i, i + 50))]) if (chunk.length) await knex('questions').insert(chunk).onConflict('content_hash').ignore();
+  return { practice: practice.length, paper: paper.length };
+}
+export { SET_2570 };

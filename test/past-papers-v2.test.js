@@ -4,7 +4,7 @@
 //   series / maths   → pattern search and recomputation from the wording
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pastPaperRowsCond, pastPaperRowsV2 } from '../db/seeds/past-papers/rows.js';
+import { criminalPracticeRows, pastPaperRows2570, pastPaperRowsCond, pastPaperRowsV2 } from '../db/seeds/past-papers/rows.js';
 import { BLUEPRINTS_V2 } from '../db/seeds/past-papers/index-v2.js';
 import { PAIR4 } from '../db/seeds/past-papers/generators-v2.js';
 
@@ -266,5 +266,77 @@ test('2559–2566: every set has 5 + 5 exam-format condition questions in the ol
     const cs = [lines[3], lines[4]].map((l) => { const m = l.replace(/^ข้อสรุป \d\) /, '').match(/^(.+) (>|≥|=|<|≤) (.+)$/); return { L: parseExpr(m[1]), op: m[2], R: parseExpr(m[3]) }; });
     const v = verdictsExact([parseChain(lines[1]), parseChain(lines[2])], cs);
     assert.equal(r.answer_index, pair(v[0], v[1]), r.stem);
+  }
+});
+
+// ---------------------------------------------------------------- ปี 2570 (โครงสร้างใหม่)
+test('2570: blueprint counts per part, 50/25/25, exam order 1..100', async () => {
+  const rows70 = pastPaperRows2570();
+  const parts = {}; for (const r of rows70) parts[r.part] = (parts[r.part] || 0) + 1;
+  assert.deepEqual(parts, { series: 5, math: 5, table: 5, operation: 5, symbol: 10, puzzle: 5, analogy: 5, ordering: 5, reading: 5, conversation: 5, vocab: 5, grammar: 5, 'eng-reading': 10, civil: 21, criminal: 4 });
+  const civ = {}; for (const r of rows70.filter((x) => x.slug.startsWith('civil-'))) civ[r.slug] = (civ[r.slug] || 0) + 1;
+  assert.deepEqual(civ, { 'civil-admin-law': 6, 'civil-good-governance': 5, 'civil-admin-procedure': 4, 'civil-criminal-office': 4, 'civil-tort': 3, 'civil-ethics': 3 });
+  assert.deepEqual(rows70.map((r) => r.exam_order), [...Array(100)].map((_, i) => i + 1));
+  const crim = criminalPracticeRows();
+  assert.ok(crim.length >= 30);
+  assert.ok(!rows70.some((r) => crim.some((c) => c.content_hash === r.content_hash)), 'paper and practice bank do not overlap');
+});
+
+const OPS_SOLVE = [
+  [/A\*B = (\d+)A \+ B จงหาค่าของ \((\d+)\*(\d+)\)\*(\d+)/, (m) => { const a = +m[1]; return a * (a * +m[2] + +m[3]) + +m[4]; }],
+  [/A#B = A² − B จงหาค่าของ (\d+)#(\d+)/, (m) => (+m[1]) ** 2 - +m[2]],
+  [/A⊕B = \(A \+ B\) ÷ 2 จงหาค่าของ \((\d+)⊕(\d+)\)⊕(\d+)/, (m) => ((+m[1] + +m[2]) / 2 + +m[3]) / 2],
+  [/A\*B = AB − A − B ถ้า x\*(\d+) = (\d+)/, (m) => { for (let x = 1; x < 1000; x++) if (x * +m[1] - x - +m[1] === +m[2]) return x; return NaN; }],
+  [/a∆b = a \+ 2b และ a∇b = 2a − b จงหาค่าของ \((\d+)∆(\d+)\)∇(\d+)/, (m) => 2 * (+m[1] + 2 * +m[2]) - +m[3]],
+  [/A\*B = A\^B .+ จงหาค่าของ \((\d+)\*(\d+)\)\*(\d+)/, (m) => ((+m[1]) ** +m[2]) ** +m[3]],
+  [/A◇B = (\d+)\(A \+ B\) − AB จงหาค่าของ (\d+)◇(\d+)/, (m) => +m[1] * (+m[2] + +m[3]) - +m[2] * +m[3]],
+];
+test('2570: operations, series, maths, tables and condition groups re-solved independently', async () => {
+  const rows70 = pastPaperRows2570();
+  for (const r of rows70.filter((x) => x.part === 'operation')) {
+    const hit = OPS_SOLVE.find(([re]) => re.test(r.stem));
+    assert.ok(hit, r.stem);
+    const ans = hit[1](r.stem.match(hit[0]));
+    assert.equal(num(key(r)), ans, r.stem);
+    assert.equal(r.choices.filter((c) => num(c) === ans).length, 1);
+  }
+  for (const r of rows70.filter((x) => x.part === 'series')) {
+    const p = predictions(r.stem.split('\n')[0].replace(/,\s*\.\.\.$/, '').split(/,\s+/).map(num));
+    assert.ok(p.has(num(key(r))), r.stem);
+    for (const c of r.choices) if (c !== key(r)) assert.ok(!p.has(num(c)), r.stem);
+  }
+  for (const r of rows70.filter((x) => x.part === 'math')) {
+    let m;
+    if ((m = r.stem.match(/ดังทุก ([\d, ]+) นาที/))) { const xs = m[1].split(',').map(Number); const g = (a, b) => (b ? g(b, a % b) : a); const l = xs.reduce((a, b) => (a * b) / g(a, b)); assert.equal(key(r), `${String(9 + Math.floor(l / 60)).padStart(2, '0')}.${String(l % 60).padStart(2, '0')} น.`); continue; }
+    if ((m = r.stem.match(/ยาวด้านละ (\d+) ซม\. และสี่เหลี่ยมผืนผ้ากว้าง (\d+) ซม\. ยาว (\d+) ซม/))) { const A = (+m[1]) ** 2; const B = +m[2] * +m[3]; assert.deepEqual(r.choices.filter((c) => { const [x, y] = c.split(' : ').map(Number); return x * B === y * A; }), [key(r)]); continue; }
+    const hit = SOLVE.find(([re]) => re.test(r.stem));
+    assert.ok(hit, r.stem);
+    assert.equal(num(key(r)), hit[1](r.stem.match(hit[0])), r.stem);
+  }
+  for (const r of rows70.filter((x) => x.part === 'symbol')) {
+    const lines = r.stem.split('\n');
+    const cs = [lines[3], lines[4]].map((l) => { const m = l.replace(/^ข้อสรุป \d\) /, '').match(/^(.+) (>|≥|=|<|≤) (.+)$/); return { L: parseExpr(m[1]), op: m[2], R: parseExpr(m[3]) }; });
+    const v = verdictsExact([parseChain(lines[1]), parseChain(lines[2])], cs);
+    assert.equal(r.answer_index, pair(v[0], v[1]), r.stem);
+  }
+  rows70.filter((x) => x.part === 'puzzle').forEach(checkPuzzle);
+  for (const r of rows70.filter((x) => x.part === 'table')) {
+    const lines = r.stem.split('\n'); const q = lines[lines.length - 1];
+    const data = lines.filter((l) => /^\S.* \| [\d,]+ \| [\d,]+ \| [\d,]+$/.test(l) && !l.startsWith('รายการ')).map((l) => { const p = l.split(' | '); return { name: p[0], v: p.slice(1).map(num) }; });
+    const years = lines.find((l) => l.startsWith('รายการ |')).split(' | ').slice(1).map(Number);
+    let m;
+    if ((m = q.match(/ผลรวมของทุกรายการในปี (\d+)/))) assert.equal(num(key(r)), data.reduce((s, d) => s + d.v[years.indexOf(+m[1])], 0));
+    else assert.ok(r.explanation.length > 5);
+  }
+});
+
+test('2570: sentence ordering — the key restores the order the sentences were written in', async () => {
+  const { ORDERING } = await import('../db/seeds/past-papers/y2570.js');
+  for (const r of pastPaperRows2570().filter((x) => x.part === 'ordering')) {
+    const lines = r.stem.split('\n').slice(1);
+    const byLabel = Object.fromEntries(lines.map((l) => [l.slice(0, 1), l.slice(3)]));
+    const restored = key(r).split(' ').map((l) => byLabel[l]);
+    assert.ok(ORDERING.some((o) => JSON.stringify(o.parts) === JSON.stringify(restored)), r.stem);
+    assert.equal(new Set(r.choices).size, 4);
   }
 });
