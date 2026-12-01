@@ -209,3 +209,22 @@ test('a push that LINE refuses (monthly quota) gives the admin a clear error and
   assert.match(r.json.error.message, /โควตา/);
   assert.equal(Number((await db('line_chat_messages').where({ line_user_id: 'Uaaa', sender: 'admin' }).count({ n: '*' }))[0].n), n);
 });
+
+test('PDPA: linked users get their LINE chat in the data export and it is deleted with the account; admins can delete any chat', async () => {
+  const exp = await call('member', 'GET', '/api/me/export');
+  assert.equal(exp.status, 200);
+  assert.ok(exp.json.data.line_chat.some((m) => m.content === 'สวัสดี' && m.sender === 'user'));
+
+  assert.equal((await call('member', 'DELETE', '/api/admin/line/chats/Ubbb')).status, 403);
+  const del = await call('admin', 'DELETE', '/api/admin/line/chats/Ubbb');
+  assert.equal(del.status, 200);
+  assert.ok(del.json.data.deleted_messages > 0);
+  assert.equal(Number((await db('line_chat_messages').where({ line_user_id: 'Ubbb' }).count({ n: '*' }))[0].n), 0);
+  assert.equal(await db('line_contacts').where({ line_user_id: 'Ubbb' }).first(), undefined);
+  assert.ok(await db('audit_log').where({ action: 'line_chat_deleted' }).first());
+
+  const gone = await call('member', 'DELETE', '/api/me/account');
+  assert.equal(gone.status, 200);
+  assert.equal(Number((await db('line_chat_messages').where({ line_user_id: 'Uddd' }).count({ n: '*' }))[0].n), 0);
+  assert.equal(await db('line_contacts').where({ line_user_id: 'Uddd' }).first(), undefined);
+});

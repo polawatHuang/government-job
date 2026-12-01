@@ -20,7 +20,7 @@ import { smtp } from '../services/mailer.js';
 import * as webpush from 'web-push';
 import { chat, chatJson as chatJsonAi } from '../ai/minimax.js';
 import { legalDraftMessages } from '../ai/prompts.js';
-import { chatThread, inboxCounts, listChats, mediaMessage, sendAsAdmin, updateChat } from '../services/line-inbox.js';
+import { chatThread, deleteChat, inboxCounts, listChats, mediaMessage, sendAsAdmin, updateChat } from '../services/line-inbox.js';
 import { getContent, lineEnabled } from '../services/line-api.js';
 
 const r = Router();
@@ -61,6 +61,12 @@ r.put('/line/chats/:id', ah(async (req, res) => {
   const body = z.object({ ai: z.boolean().optional(), done: z.boolean().optional() }).parse(req.body);
   await updateChat(id, body);
   ok(res, (await chatThread(id, { limit: 1, markRead: false })).contact);
+}));
+r.delete('/line/chats/:id', ah(async (req, res) => {
+  const id = LineId.parse(req.params.id);
+  const r2 = await deleteChat(id);
+  await audit(req, 'line_chat_deleted', `line:${id}`, r2);
+  ok(res, r2);
 }));
 // Images/files a user sent: streamed from LINE (which keeps them only for a while).
 r.get('/line/chats/:id/media/:mid', ah(async (req, res) => {

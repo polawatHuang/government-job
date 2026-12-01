@@ -112,6 +112,7 @@ function header(c) {
         <span class="small">${c.ai_paused ? `AI พักอยู่${until}` : 'AI ตอบอัตโนมัติ'}</span>
       </label>
       <button class="btn btn--ghost btn--sm" data-ibdone="${c.done ? '0' : '1'}">${c.done ? '↺ เปิดใหม่' : '✓ จัดการแล้ว'}</button>
+      <button class="btn btn--ghost btn--sm" data-ibdelete title="ลบประวัติแชทนี้ทั้งหมด (เช่น ผู้ใช้ขอลบข้อมูลตาม PDPA)" aria-label="ลบประวัติแชท">🗑</button>
     </div>
   </header>
   ${c.handoff ? `<div class="ib-handoff">🙋 ผู้ใช้ขอคุยกับเจ้าหน้าที่ ${when(c.handoff_at, { full: true })} น้องติดหยุดตอบแล้ว ตอบได้เลย</div>` : ''}`;
@@ -225,7 +226,7 @@ function wire(body) {
     qTimer = setTimeout(() => { state.q = e.target.value; refreshList().catch((ex) => toast(ex.message, 'error')); }, 300);
   });
   body.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-ibfilter],[data-chat],[data-ibback],[data-ibmore],[data-ibdone]');
+    const t = e.target.closest('[data-ibfilter],[data-chat],[data-ibback],[data-ibmore],[data-ibdone],[data-ibdelete]');
     if (!t || !t.closest('.inbox')) return;
     try {
       if (t.dataset.ibfilter) {
@@ -235,6 +236,13 @@ function wire(body) {
       } else if (t.dataset.chat) await openChat(t.dataset.chat);
       else if (t.hasAttribute('data-ibback')) { state.open = null; $('.inbox').dataset.view = 'list'; $('#ib-thread').innerHTML = emptyThread(); refreshList(); }
       else if (t.hasAttribute('data-ibmore')) await loadOlder(t);
+      else if (t.hasAttribute('data-ibdelete')) {
+        if (!confirm(`ลบประวัติแชทกับ ${nameOf(state.contact)} ทั้งหมด? ใช้เมื่อผู้ใช้ขอลบข้อมูล ย้อนกลับไม่ได้ (ถ้าผู้ใช้ทักมาใหม่จะเริ่มแชทใหม่)`)) return;
+        await api(`/admin/line/chats/${encodeURIComponent(state.open)}`, { method: 'DELETE' });
+        toast('ลบประวัติแชทแล้ว');
+        state.open = null; $('.inbox').dataset.view = 'list'; $('#ib-thread').innerHTML = emptyThread();
+        await refreshList();
+      }
       else if (t.dataset.ibdone) { await update({ done: t.dataset.ibdone === '1' }); toast(t.dataset.ibdone === '1' ? 'ทำเครื่องหมายจัดการแล้ว' : 'เปิดแชทใหม่'); }
     } catch (ex) { toast(ex.message, 'error'); }
   });

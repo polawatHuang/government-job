@@ -237,3 +237,11 @@ export async function mediaMessage(lineUserId, messageId) {
   const rows = await db('line_chat_messages').where({ line_user_id: lineUserId }).whereIn('kind', ['image', 'video', 'audio', 'file']).whereNotNull('meta').orderBy('id', 'desc').limit(500).select('meta', 'kind');
   return rows.find((r) => { try { return JSON.parse(r.meta).mid === messageId; } catch { return false; } }) || null;
 }
+
+/** PDPA request from someone who chatted with the OA: remove their chat history and contact row. */
+export async function deleteChat(lineUserId) {
+  const n = await db('line_chat_messages').where({ line_user_id: lineUserId }).del();
+  const c = await db('line_contacts').where({ line_user_id: lineUserId }).del();
+  if (!n && !c) throw new HttpError(404, 'ไม่พบแชทนี้');
+  return { deleted_messages: n };
+}

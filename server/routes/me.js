@@ -132,8 +132,10 @@ r.get('/export', ah(async (req, res) => {
     db('comments').where({ user_id: uid }).select('id', 'story_id', 'body', 'created_at'),
   ]);
   const messages = conversations.length ? await db('tutor_messages').whereIn('conversation_id', conversations.map((c) => c.id)) : [];
+  const lineLink = await db('line_links').where({ user_id: uid }).first('line_user_id');
+  const lineChat = lineLink ? await db('line_chat_messages').where({ line_user_id: lineLink.line_user_id }).orderBy('id').select('sender', 'role', 'kind', 'content', 'created_at') : [];
   res.setHeader('Content-Disposition', 'attachment; filename="my-data.json"');
-  ok(res, { user, profile, saved_jobs: saved, saved_searches: searches, exam_attempts: attempts, question_stats: stats, tutor_conversations: conversations, tutor_messages: messages, subscriptions, payments, xp_ledger: xp, badges, missions, study_plans: plans, notifications, stories, comments: storyComments, consents: await db('user_consents').where({ user_id: uid }), interviews: await db('interview_sessions as s').leftJoin('interview_turns as t', 't.session_id', 's.id').where('s.user_id', uid).select('s.id', 's.position', 's.agency', 's.overall_score', 't.idx', 't.question', 't.answer') });
+  ok(res, { user, profile, saved_jobs: saved, saved_searches: searches, exam_attempts: attempts, question_stats: stats, tutor_conversations: conversations, tutor_messages: messages, subscriptions, payments, xp_ledger: xp, badges, missions, study_plans: plans, notifications, stories, comments: storyComments, consents: await db('user_consents').where({ user_id: uid }), line_chat: lineChat, interviews: await db('interview_sessions as s').leftJoin('interview_turns as t', 't.session_id', 's.id').where('s.user_id', uid).select('s.id', 's.position', 's.agency', 's.overall_score', 't.idx', 't.question', 't.answer') });
 }));
 
 /** PDPA: delete account and all personal data. */
@@ -150,6 +152,12 @@ r.delete('/account', ah(async (req, res) => {
       await trx('story_reactions').whereIn('story_id', storyRows.map((x) => x.id)).del();
       await trx('comments').whereIn('story_id', storyRows.map((x) => x.id)).del();
       await trx('stories').where({ user_id: uid }).del();
+    }
+    // LINE OA chat history of the linked LINE account (the LINE inbox).
+    const lineLink = await trx('line_links').where({ user_id: uid }).first('line_user_id');
+    if (lineLink) {
+      await trx('line_chat_messages').where({ line_user_id: lineLink.line_user_id }).del();
+      await trx('line_contacts').where({ line_user_id: lineLink.line_user_id }).del();
     }
     const ivIds = (await trx('interview_sessions').where({ user_id: uid }).select('id')).map((x) => x.id);
     if (ivIds.length) await trx('interview_turns').whereIn('session_id', ivIds).del();
