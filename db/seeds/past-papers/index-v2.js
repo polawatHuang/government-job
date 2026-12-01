@@ -87,3 +87,26 @@ export function buildPastPapersV2({ hash, taken = new Set() } = {}) {
   });
   return all;
 }
+
+// ================================================================ ปี 2559–2566: ข้อเงื่อนไขรูปแบบข้อสอบจริง
+// The papers of these years used the same four fixed answers (ทั้งสองจริง/ไม่จริง/ไม่แน่ชัด/ไม่ซ้ำกัน) with one
+// condition (or scenario) per 5 questions. Each set's 10 old-format condition questions are replaced in place.
+export const PAPER_NOTE_COND = (year) => `แนวข้อสอบที่ทีมสอบติด.ไทยแต่งใหม่ตามรูปแบบข้อสอบ ก.พ. ปี ${year} ข้อเงื่อนไขปรับเป็นรูปแบบข้อสอบจริง (ไม่ใช่ข้อสอบจริงของสำนักงาน ก.พ.)`;
+export const CONDITION_SLUGS = ['symbol-logic', 'language-logic'];
+export const CONDITION_FIX_SETS = PAPER_SETS.filter((s) => !BLUEPRINTS_V2.some((b) => b.year === s.year && b.round === s.round));
+
+/** New condition questions for 2559–2566, taking the exam_order slots of the v1 condition questions they replace. */
+export function buildConditionFixes({ hash, taken = new Set(), v1Rows }) {
+  const seen = new Set(taken);
+  const out = [];
+  for (const s of CONDITION_FIX_SETS) {
+    const slots = v1Rows.filter((r) => r.exam_year === s.year && r.exam_round === s.round && CONDITION_SLUGS.includes(r.slug)).map((r) => r.exam_order).sort((a, b) => a - b);
+    if (slots.length !== 10) throw new Error(`${s.year} ${s.round}: expected 10 condition slots, got ${slots.length}`);
+    const R = G.rng(`cond-${s.year}-${s.round || 'main'}`);
+    const level = Math.max(1, Math.min(3, Math.round(s.level)));
+    const fresh = (make) => { for (let t = 0; t < 40; t++) { const g = make(); if (g.every((q) => !seen.has(hash(q.stem, q.choices)))) { g.forEach((q) => seen.add(hash(q.stem, q.choices))); return g; } } throw new Error('condition group'); };
+    const qs = [...fresh(() => V.symbolGroup(R, level)), ...fresh(() => V.puzzleGroup(R, level))];
+    qs.forEach((q, i) => { const { group, ...rest } = q; void group; out.push({ ...rest, difficulty: Math.max(1, Math.min(3, q.difficulty)), exam_year: s.year, exam_round: s.round, exam_order: slots[i] }); });
+  }
+  return out;
+}

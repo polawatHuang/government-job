@@ -9,7 +9,7 @@ await useTestDb('papers', { SMTP_HOST: '', MINIMAX_API_KEY: '' });
 const { db } = await import('../server/db.js');
 const { createApp } = await import('../server/app.js');
 const { CATEGORIES } = await import('../db/seeds/exam-categories.js');
-const { importPastPapers, importPastPapersV2 } = await import('../db/seeds/past-papers/rows.js');
+const { importConditionFixes, importPastPapers, importPastPapersV2 } = await import('../db/seeds/past-papers/rows.js');
 const { PAIR4 } = await import('../db/seeds/past-papers/generators-v2.js');
 
 const dir = path.resolve('db/migrations');
@@ -18,7 +18,7 @@ let base;
 let cookie;
 
 before(async () => {
-  // Bring the schema to 014, add categories (as a live site has), then run 015 and 016.
+  // Bring the schema to 014, add categories (as a live site has), then run 015, 016 and 017.
   const files = (await db.migrate.list({ directory: dir, loadExtensions: ['.js'] }))[1].map((m) => m.file);
   for (const f of files) { if (f.includes('_015_')) break; await db.migrate.up({ directory: dir, loadExtensions: ['.js'], name: f }); }
   let sort = 0;
@@ -39,12 +39,28 @@ const api = async (method, url, body) => {
 test('15 sets of 100 are live: v1 for 2559–2566, v2 for 2567–2569 (v1 of those years retired); re-running adds nothing', async () => {
   const count = async (w) => Number((await db('questions').whereNotNull('exam_year').where(w).count({ n: '*' }))[0].n);
   assert.equal(await count({ status: 'approved' }), 1500);
-  assert.equal(await count({ status: 'retired' }), 500);
+  assert.equal(await count({ status: 'retired' }), 600, '500 v1 questions of 2567–2569 + 100 old-format condition questions');
   assert.equal(await count({ status: 'approved', exam_year: 2569 }), 100);
   const v2 = await db('questions').where({ exam_year: 2569, status: 'approved' }).first('source_note');
   assert.match(v2.source_note, /รุ่นปรับปรุง/);
   assert.deepEqual(await importPastPapers(db), { added: 0 });
   assert.deepEqual(await importPastPapersV2(db), { added: 0, retired: 0 });
+  assert.deepEqual(await importConditionFixes(db), { added: 0, retired: 0 });
+});
+
+test('2559–2566: each set keeps 100 questions; its 10 condition questions use the exam format', async () => {
+  const rows = await db('questions as q').join('exam_categories as c', 'c.id', 'q.category_id')
+    .where('q.status', 'approved').whereBetween('q.exam_year', [2559, 2566]).select('q.exam_year', 'q.exam_round', 'q.exam_order', 'q.choices', 'c.slug');
+  const sets = new Map();
+  for (const r of rows) { const k = `${r.exam_year}|${r.exam_round}`; if (!sets.has(k)) sets.set(k, []); sets.get(k).push(r); }
+  assert.equal(sets.size, 10);
+  for (const [k, set] of sets) {
+    assert.equal(set.length, 100, k);
+    assert.deepEqual(set.map((r) => r.exam_order).sort((a, b) => a - b), [...Array(100)].map((_, i) => i + 1), k);
+    const cond = set.filter((r) => ['symbol-logic', 'language-logic'].includes(r.slug));
+    assert.equal(cond.length, 10, k);
+    for (const r of cond) assert.deepEqual(JSON.parse(r.choices), PAIR4, k);
+  }
 });
 
 test('the practice page lists every year as แนวข้อสอบ, newest first', async () => {
@@ -78,11 +94,15 @@ test('sitting the 2569 paper: 100 questions in paper order, 3 hours, graded on s
   assert.equal(done.json.data.total, 100);
 });
 
-test('rolling back 016 removes v2 and brings the v1 sets of 2567–2569 back', async () => {
-  const before = Number((await db('questions').count({ n: '*' }))[0].n);
-  await db.migrate.down({ directory: dir, loadExtensions: ['.js'] });
-  const after = Number((await db('questions').count({ n: '*' }))[0].n);
-  assert.equal(before - after, 500);
+test('rolling back 017 then 016 restores the earlier questions', async () => {
+  const total = async () => Number((await db('questions').count({ n: '*' }))[0].n);
+  const before = await total();
+  await db.migrate.down({ directory: dir, loadExtensions: ['.js'] }); // 017
+  assert.equal(before - (await total()), 100);
+  assert.equal(Number((await db('questions').where({ status: 'retired' }).count({ n: '*' }))[0].n), 500);
+  const mid = await total();
+  await db.migrate.down({ directory: dir, loadExtensions: ['.js'] }); // 016
+  assert.equal(mid - (await total()), 500);
   assert.equal(Number((await db('questions').where({ exam_year: 2569, status: 'approved' }).count({ n: '*' }))[0].n), 100);
   assert.equal(Number((await db('questions').where({ status: 'retired' }).count({ n: '*' }))[0].n), 0);
   await db.migrate.latest({ directory: dir, loadExtensions: ['.js'] });

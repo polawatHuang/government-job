@@ -4,7 +4,7 @@
 //   series / maths   → pattern search and recomputation from the wording
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pastPaperRowsV2 } from '../db/seeds/past-papers/rows.js';
+import { pastPaperRowsCond, pastPaperRowsV2 } from '../db/seeds/past-papers/rows.js';
 import { BLUEPRINTS_V2 } from '../db/seeds/past-papers/index-v2.js';
 import { PAIR4 } from '../db/seeds/past-papers/generators-v2.js';
 
@@ -253,5 +253,18 @@ test('stress: thousands of fresh generator outputs pass the same independent che
     const hit = SOLVE.find(([re]) => re.test(r.stem));
     assert.ok(hit, r.stem);
     assert.equal(num(key(r)), hit[1](r.stem.match(hit[0])), r.stem);
+  }
+});
+
+test('2559–2566: every set has 5 + 5 exam-format condition questions in the old slots, all keys re-solved', () => {
+  const cond = pastPaperRowsCond();
+  assert.equal(cond.length, 100);
+  for (const r of cond) {
+    assert.deepEqual(r.choices, PAIR4);
+    if (r.slug === 'language-logic') { checkPuzzle(r); continue; }
+    const lines = r.stem.split('\n');
+    const cs = [lines[3], lines[4]].map((l) => { const m = l.replace(/^ข้อสรุป \d\) /, '').match(/^(.+) (>|≥|=|<|≤) (.+)$/); return { L: parseExpr(m[1]), op: m[2], R: parseExpr(m[3]) }; });
+    const v = verdictsExact([parseChain(lines[1]), parseChain(lines[2])], cs);
+    assert.equal(r.answer_index, pair(v[0], v[1]), r.stem);
   }
 });
