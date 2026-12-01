@@ -97,11 +97,11 @@ test('sitting the 2569 paper: 100 questions in paper order, 3 hours, graded on s
 test('rolling back 017 then 016 restores the earlier questions', async () => {
   const total = async () => Number((await db('questions').count({ n: '*' }))[0].n);
   const before = await total();
-  await db.migrate.down({ directory: dir, loadExtensions: ['.js'] }); // 017
+  await db.migrate.down({ directory: dir, loadExtensions: ['.js'], name: '20261211_017_condition_format.js' });
   assert.equal(before - (await total()), 100);
   assert.equal(Number((await db('questions').where({ status: 'retired' }).count({ n: '*' }))[0].n), 500);
   const mid = await total();
-  await db.migrate.down({ directory: dir, loadExtensions: ['.js'] }); // 016
+  await db.migrate.down({ directory: dir, loadExtensions: ['.js'], name: '20261210_016_past_papers_v2.js' });
   assert.equal(mid - (await total()), 500);
   assert.equal(Number((await db('questions').where({ exam_year: 2569, status: 'approved' }).count({ n: '*' }))[0].n), 100);
   assert.equal(Number((await db('questions').where({ status: 'retired' }).count({ n: '*' }))[0].n), 0);

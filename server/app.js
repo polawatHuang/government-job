@@ -19,6 +19,8 @@ import storyRoutes from './routes/stories.js';
 import chatbotRoutes from './routes/chatbot.js';
 import interviewRoutes from './routes/interview.js';
 import lineRoutes, { lineWebhook } from './routes/line.js';
+import newsRoutes from './routes/news.js';
+import { getNews, listNews, renderNewsPage } from './services/news.js';
 import compression from 'compression';
 import { readImage } from './services/media.js';
 import { db } from './db.js';
@@ -69,6 +71,7 @@ export function createApp() {
   api.use('/chatbot', chatbotRoutes);
   api.use('/interview', interviewRoutes);
   api.use('/line', lineRoutes);
+  api.use('/news', newsRoutes);
   api.use('/', publicRoutes);
   api.use((_req, res) => res.status(404).json({ ok: false, error: { code: 'not_found', message: 'ไม่พบ API นี้' } }));
   api.use(errorHandler);
@@ -108,9 +111,10 @@ export function createApp() {
   app.use(express.static(config.publicDir, { extensions: ['html'], maxAge: config.isProd ? '1h' : 0 }));
 
   // Until the first `npm run job:build` writes the full sitemap, serve the main pages.
-  app.get('/sitemap.xml', (_req, res) => {
-    const pages = ['/', '/jobs.html', '/exam.html', '/stories.html', '/dashboard.html', '/pricing.html'];
-    res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((p) => `<url><loc>${config.appUrl}${p}</loc><changefreq>daily</changefreq></url>`).join('\n')}\n</urlset>`);
+  app.get('/sitemap.xml', async (_req, res) => {
+    const pages = ['/', '/jobs.html', '/exam.html', '/news.html', '/stories.html', '/dashboard.html', '/pricing.html'];
+    const news = await listNews({ limit: 100 }).catch(() => []);
+    res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...pages, ...news.map((n) => n.url)].map((p) => `<url><loc>${config.appUrl}${p}</loc><changefreq>daily</changefreq></url>`).join('\n')}\n</urlset>`);
   });
 
   // Job pages: served from the pre-rendered file when present (static middleware above),
@@ -121,6 +125,15 @@ export function createApp() {
       if (!p) return next();
       if (req.path !== encodeURI(p.url) && decodeURIComponent(req.path) !== p.url) return res.redirect(301, p.url);
       res.type('html').send(renderJobPage(p));
+    } catch (e) { next(e); }
+  });
+
+  // News posts: server-rendered so search engines and link previews see the article.
+  app.get(/^\/news\/([a-z0-9-]{1,120})$/, async (req, res, next) => {
+    try {
+      const p = await getNews(req.params[0]);
+      if (!p) return next();
+      res.set('Cache-Control', 'public, max-age=300').type('html').send(renderNewsPage(p));
     } catch (e) { next(e); }
   });
 

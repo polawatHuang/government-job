@@ -9,20 +9,21 @@ const ICONS = {
   heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-9.2-8.6C1.3 8.5 3 5 6.4 5c2 0 3.3 1.1 4 2.3h3.2C14.3 6.1 15.6 5 17.6 5 21 5 22.7 8.5 21.2 11.4 19 15.6 12 20 12 20z"/></svg>',
   user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
 };
-// Desktop nav shows everything; the mobile tab bar keeps the 5 most used (dashboard is linked from home).
+// Desktop nav shows everything; the mobile tab bar keeps the 5 most used (dashboard and news are linked from home).
 const NAV = [
   ['/', 'หน้าแรก', 'home', 'home'],
   ['/jobs.html', 'ค้นหางาน', 'search', 'jobs'],
   ['/exam.html', 'ฝึกสอบ', 'exam', 'exam'],
+  ['/news.html', 'ข่าวสาร', 'news', 'news'],
   ['/stories.html', 'เรื่องเล่า', 'heart', 'stories'],
   ['/dashboard.html', 'ภาพรวม', 'chart', 'dashboard'],
   ['/me.html', 'ของฉัน', 'user', 'me'],
 ];
-const TABS = NAV.filter(([, , , key]) => key !== 'dashboard');
+const TABS = NAV.filter(([, , , key]) => !['dashboard', 'news'].includes(key));
 
 async function shell() {
   const page = document.body.dataset.page || '';
-  const SECTION = { interview: 'exam', 'exam-offline': 'exam', offline: 'home', job: 'jobs', 'exam-take': 'exam', tutor: 'exam', pricing: 'me', story: 'stories', 'story-new': 'stories' };
+  const SECTION = { 'news-post': 'news', interview: 'exam', 'exam-offline': 'exam', offline: 'home', job: 'jobs', 'exam-take': 'exam', tutor: 'exam', pricing: 'me', story: 'stories', 'story-new': 'stories' };
   const cur = (key) => (key === page || SECTION[page] === key ? ' aria-current="page"' : '');
   const header = $('#app-header');
   header.className = 'header';

@@ -43,7 +43,10 @@ await runJob('build_static', async () => {
     if (f.endsWith('.html') && !keep.has(f)) { await unlink(path.join(jobsDir, f)); removed++; }
   }
 
-  const staticPages = ['/', '/jobs.html', '/exam.html', '/stories.html', '/dashboard.html', '/pricing.html'];
+  const staticPages = ['/', '/jobs.html', '/exam.html', '/news.html', '/stories.html', '/dashboard.html', '/pricing.html'];
+  for (const n of await db('news_posts').where({ status: 'published' }).select('slug', 'updated_at').catch(() => [])) {
+    urls.push({ loc: `${config.appUrl}/news/${n.slug}`, lastmod: String(n.updated_at || '').slice(0, 10) });
+  }
   for (const st of await db('stories').where({ status: 'published' }).select('id', 'updated_at')) {
     urls.push({ loc: `${config.appUrl}/story.html?id=${st.id}`, lastmod: String(st.updated_at || '').slice(0, 10) });
   }

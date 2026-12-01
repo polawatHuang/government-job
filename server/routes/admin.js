@@ -22,6 +22,7 @@ import { chat, chatJson as chatJsonAi } from '../ai/minimax.js';
 import { legalDraftMessages } from '../ai/prompts.js';
 import { chatThread, deleteChat, inboxCounts, listChats, mediaMessage, sendAsAdmin, updateChat } from '../services/line-inbox.js';
 import { getContent, lineEnabled } from '../services/line-api.js';
+import { adminListNews, createNews, updateNews } from '../services/news.js';
 
 const r = Router();
 r.use(requireUser, requireAdmin);
@@ -37,6 +38,17 @@ r.get('/overview', ah(async (_req, res) => {
   const byPurpose = await db('ai_usage_log').where('created_at', '>=', since).select('purpose').sum({ tokens: 'total_tokens' }).count({ calls: 'id' }).groupBy('purpose');
   const runs = await db('cron_runs').orderBy('id', 'desc').limit(15);
   ok(res, { counts, ai_enabled: aiEnabled(), usage_today: usage, usage_by_purpose: byPurpose, cron_runs: runs, line: await inboxCounts() });
+}));
+
+// ---------------- ข่าวสาร ----------------
+r.get('/news', ah(async (_req, res) => ok(res, await adminListNews())));
+r.post('/news', ah(async (req, res) => { const p = await createNews(req.body, req.user.id); await audit(req, 'news_create', `news:${p.slug}`); ok(res, p, 201); }));
+r.put('/news/:id', ah(async (req, res) => { const p = await updateNews(Number(req.params.id), req.body); await audit(req, 'news_update', `news:${p.slug}`); ok(res, p); }));
+r.delete('/news/:id', ah(async (req, res) => {
+  const n = await db('news_posts').where({ id: Number(req.params.id) }).del();
+  if (!n) throw new HttpError(404, 'ไม่พบข่าวนี้');
+  await audit(req, 'news_delete', `news:${req.params.id}`);
+  ok(res, true);
 }));
 
 // ---------------- LINE inbox (รวมแชต LINE) ----------------

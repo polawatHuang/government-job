@@ -1,5 +1,6 @@
 import { $, $$, api, esc, getMe, getMeta, thDate, toast } from '../lib.js';
 import { renderLineInbox } from './admin-line.js';
+import { renderNewsAdmin } from './admin-news.js';
 
 const me = await getMe();
 if (!me) {
@@ -22,7 +23,7 @@ const body = $('#tab-body');
 const modal = $('#edit-modal');
 const editForm = $('#edit-form');
 // admin.html#questions etc. opens that tab directly.
-let tab = ['questions', 'sources', 'settings', 'legal', 'payments', 'community', 'system', 'line'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'needs_review';
+let tab = ['questions', 'sources', 'settings', 'legal', 'payments', 'community', 'system', 'line', 'news'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'needs_review';
 
 const STATUS_CHIP = { needs_review: 'warn', pending: 'info', error: 'danger', published: 'ok', rejected: 'muted' };
 
@@ -547,6 +548,7 @@ async function render() {
     else if (tab === 'community') await renderCommunity();
     else if (tab === 'settings') await renderSettings();
     else if (tab === 'legal') await renderLegal();
+    else if (tab === 'news') await renderNewsAdmin(body);
     else if (tab === 'line') { await renderLineInbox(body, { isActive: () => tab === 'line', onCounts: lineBadge }); loadOverview().catch(() => {}); }
     else { await renderPostings(tab); loadOverview(); }
   } catch (e) { body.innerHTML = `<div class="card">${esc(e.message)}</div>`; }

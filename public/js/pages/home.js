@@ -91,3 +91,12 @@ if (me) {
   }
 }
 reveal();
+
+// Latest exam news (pinned first) under the KPIs.
+import('./news.js').then(async ({ newsCard }) => {
+  const box = document.querySelector('#news-home');
+  const { items } = await api('/news', { query: { limit: 3 } });
+  if (!items.length || !box) return;
+  box.querySelector('[data-list="news"]').innerHTML = items.map(newsCard).join('');
+  box.classList.remove('hidden');
+}).catch((e) => console.warn('news', e));
