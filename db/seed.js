@@ -19,6 +19,13 @@ for (const [slug, subject, name_th, icon, description] of CATEGORIES) {
 }
 console.log(`exam categories: ${CATEGORIES.length}`);
 
+// แนวข้อสอบตามปี (15 ชุด × 100 ข้อ): added here too, because migration 015 skips a database that had no categories yet.
+{
+  const { importPastPapers } = await import('./seeds/past-papers/rows.js');
+  const r = await importPastPapers(db);
+  console.log(r.skipped ? `past papers: ${r.skipped}` : `past papers: ${r.added} new`);
+}
+
 if (!(await db('sources').where({ type: 'manual' }).first())) {
   await db('sources').insert({ name: 'เพิ่มโดยผู้ดูแลระบบ', type: 'manual', enabled: true });
   console.log('source: manual');

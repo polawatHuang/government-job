@@ -1,0 +1,79 @@
+// Migration 015 loads the 15 แนวข้อสอบ sets into a database that already has exam categories (production case).
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { useTestDb } from './_testdb.js';
+
+await useTestDb('papers', { SMTP_HOST: '', MINIMAX_API_KEY: '' });
+
+const { db } = await import('../server/db.js');
+const { createApp } = await import('../server/app.js');
+const { CATEGORIES } = await import('../db/seeds/exam-categories.js');
+const { importPastPapers } = await import('../db/seeds/past-papers/rows.js');
+
+const dir = path.resolve('db/migrations');
+let server;
+let base;
+let cookie;
+
+before(async () => {
+  // Bring the schema to 014, add categories (as a live site has), then run 015.
+  const files = (await db.migrate.list({ directory: dir, loadExtensions: ['.js'] }))[1].map((m) => m.file);
+  for (const f of files) { if (f.includes('_015_')) break; await db.migrate.up({ directory: dir, loadExtensions: ['.js'], name: f }); }
+  let sort = 0;
+  for (const [slug, subject, name_th, icon, description] of CATEGORIES) await db('exam_categories').insert({ slug, subject, name_th, icon, description, sort: sort++ });
+  await db.migrate.latest({ directory: dir, loadExtensions: ['.js'] });
+  server = createApp().listen(0);
+  base = `http://127.0.0.1:${server.address().port}`;
+  const r = await fetch(`${base}/api/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' }, body: JSON.stringify({ email: 'p@example.test', password: 'test-pass-123', display_name: 'p', accept_terms: true, consents: {} }) });
+  cookie = r.headers.get('set-cookie').split(';')[0];
+});
+after(async () => { server?.close(); await db.destroy(); });
+
+const api = async (method, url, body) => {
+  const r = await fetch(base + url, { method, headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch', Cookie: cookie }, body: body && JSON.stringify(body) });
+  return { status: r.status, json: await r.json() };
+};
+
+test('migration adds 1,500 approved questions in 15 sets, and re-running adds nothing', async () => {
+  const [{ n }] = await db('questions').whereNotNull('exam_year').where({ status: 'approved' }).count({ n: '*' });
+  assert.equal(Number(n), 1500);
+  assert.deepEqual(await importPastPapers(db), { added: 0 });
+});
+
+test('the practice page lists every year as แนวข้อสอบ, newest first', async () => {
+  const { sets } = (await api('GET', '/api/exam/years')).json.data;
+  assert.equal(sets.length, 15);
+  assert.deepEqual([...new Set(sets.map((s) => s.year))], [2569, 2568, 2567, 2566, 2565, 2564, 2563, 2562, 2561, 2560, 2559]);
+  assert.ok(sets.every((s) => s.original && s.total === 100 && s.minutes === 180));
+  assert.ok(sets.every((s) => s.by_subject.analytic === 50 && s.by_subject.english === 25 && s.by_subject.civil === 25));
+  assert.equal(sets[0].title, 'แนวข้อสอบ ก.พ. ปี 2569 (Paper & Pencil)');
+  assert.equal(sets.find((s) => s.year === 2559).title, 'แนวข้อสอบ ก.พ. ปี 2559');
+});
+
+test('sitting the 2569 paper: 100 questions in paper order, 3 hours, graded on submit', async () => {
+  const start = await api('POST', '/api/exam/attempts', { mode: 'year', year: 2569, round: 'Paper & Pencil' });
+  assert.equal(start.status, 201);
+  const a = (await api('GET', `/api/exam/attempts/${start.json.data.id}`)).json.data;
+  assert.equal(a.title, 'แนวข้อสอบ ก.พ. ปี 2569 (Paper & Pencil)');
+  assert.equal(a.questions.length, 100);
+  assert.equal(a.time_limit_sec, 180 * 60);
+  const order = await db('questions').whereIn('id', a.questions.map((q) => q.id)).select('id', 'exam_order');
+  const byId = new Map(order.map((o) => [o.id, o.exam_order]));
+  assert.deepEqual(a.questions.map((q) => byId.get(q.id)), [...Array(100)].map((_, i) => i + 1));
+  assert.equal(a.questions[0].subject, 'analytic');
+  assert.equal(a.questions[99].subject, 'civil');
+  assert.equal(a.questions[0].source, null, 'our own sets carry no third-party attribution');
+  const done = await api('POST', `/api/exam/attempts/${a.id}/submit`);
+  assert.equal(done.status, 200);
+  assert.equal(done.json.data.total, 100);
+});
+
+test('rolling back 015 removes only these sets', async () => {
+  const before = Number((await db('questions').count({ n: '*' }))[0].n);
+  await db.migrate.down({ directory: dir, loadExtensions: ['.js'] });
+  const after = Number((await db('questions').count({ n: '*' }))[0].n);
+  assert.equal(before - after, 1500);
+  await db.migrate.latest({ directory: dir, loadExtensions: ['.js'] });
+  assert.equal(Number((await db('questions').whereNotNull('exam_year').count({ n: '*' }))[0].n), 1500);
+});

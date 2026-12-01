@@ -64,10 +64,12 @@ if (overview?.recent?.length) {
 // ---- exams by year ----
 const SUBJECT_SHORT = { analytic: 'คิดวิเคราะห์', english: 'อังกฤษ', civil: 'ข้าราชการที่ดี' };
 $('#years-meta').textContent = years.sets.length ? `${years.sets.length} ชุด · จับเวลาตามจำนวนข้อ (${years.full_paper?.total || 100} ข้อ = ${Math.round((years.full_paper?.minutes || 180) / 60)} ชม.)` : '';
+if (years.sets.some((y) => y.original)) $('#years').insertAdjacentHTML('beforeend', '<p class="small muted" style="margin:12px 0 0">ชุดที่มีป้าย "แนวข้อสอบแต่งใหม่" ทีมสอบติด.ไทยแต่งขึ้นใหม่ทั้งหมดตามรูปแบบ หัวข้อ และระดับความยากของข้อสอบ ก.พ. ปีนั้น ไม่ใช่ข้อสอบจริงของสำนักงาน ก.พ. (สำนักงาน ก.พ. ไม่เผยแพร่ข้อสอบจริง)</p>');
 $('#years-body').innerHTML = years.sets.length
   ? `<div class="year-grid">${years.sets.map((y) => `<button class="year-card" type="button" data-mode="year" data-year="${y.year}" data-round="${esc(y.round || '')}">
       <span class="year-card__year">ปี ${y.year}</span>
-      <span class="year-card__round">${esc(y.round || 'ชุดรวม')}</span>
+      <span class="year-card__round">${esc(y.round || 'ชุดหลัก')}</span>
+      ${y.original ? '<span class="year-card__tag">แนวข้อสอบแต่งใหม่</span>' : ''}
       <span class="small muted">${y.total} ข้อ · ${y.minutes} นาที</span>
       <span class="year-card__subjects">${Object.entries(y.by_subject).map(([k, n]) => `<span class="chip">${SUBJECT_SHORT[k] || esc(k)} ${n}</span>`).join('')}</span>
     </button>`).join('')}</div>`
@@ -119,7 +121,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-mode]');
   if (!b || b.disabled) return;
   if (b.dataset.mode === 'year') {
-    const label = `ปี ${b.dataset.year}${b.dataset.round ? ` (${b.dataset.round})` : ''}`;
+    const label = `${b.querySelector('.year-card__tag') ? 'แนวข้อสอบ ' : ''}ปี ${b.dataset.year}${b.dataset.round ? ` (${b.dataset.round})` : ''}`;
     if (!confirm(`เริ่มทำข้อสอบ ${label} แบบจับเวลา? ส่งคำตอบได้ตลอดเวลา ระบบส่งให้อัตโนมัติเมื่อหมดเวลา`)) return;
     start('year', null, { year: Number(b.dataset.year), round: b.dataset.round || null });
     return;

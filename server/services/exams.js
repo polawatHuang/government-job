@@ -20,21 +20,25 @@ export const FULL_PAPER = { total: 100, minutes: 180 };
 export async function yearSets() {
   const rows = await db('questions as q').join('exam_categories as c', 'c.id', 'q.category_id')
     .where('q.status', 'approved').whereNotNull('q.exam_year')
-    .select('q.exam_year', 'q.exam_round', 'c.subject').count({ n: 'q.id' })
+    .select('q.exam_year', 'q.exam_round', 'c.subject')
+    .count({ n: 'q.id' })
+    .select(db.raw("SUM(CASE WHEN q.source_type = 'public' THEN 1 ELSE 0 END) as licensed"))
     .groupBy('q.exam_year', 'q.exam_round', 'c.subject');
   const sets = new Map();
   for (const r of rows) {
     const key = `${r.exam_year}|${r.exam_round || ''}`;
-    if (!sets.has(key)) sets.set(key, { year: Number(r.exam_year), round: r.exam_round || null, total: 0, by_subject: {} });
+    if (!sets.has(key)) sets.set(key, { year: Number(r.exam_year), round: r.exam_round || null, total: 0, licensed: 0, by_subject: {} });
     const s = sets.get(key);
     s.total += Number(r.n);
+    s.licensed += Number(r.licensed || 0);
     s.by_subject[r.subject] = Number(r.n);
   }
   return [...sets.values()]
-    .map((s) => ({ ...s, title: yearTitle(s.year, s.round), minutes: Math.max(10, Math.round((FULL_PAPER.minutes * s.total) / FULL_PAPER.total)) }))
+    // A set made only of our own questions is "แนวข้อสอบ"; licensed real papers keep "ข้อสอบ".
+    .map(({ licensed, ...s }) => ({ ...s, original: licensed === 0, title: yearTitle(s.year, s.round, { original: licensed === 0 }), minutes: Math.max(10, Math.round((FULL_PAPER.minutes * s.total) / FULL_PAPER.total)) }))
     .sort((a, b) => b.year - a.year || String(a.round || '').localeCompare(String(b.round || ''), 'th'));
 }
-export const yearTitle = (year, round) => `ข้อสอบ ก.พ. ปี ${year}${round ? ` (${round})` : ''}`;
+export const yearTitle = (year, round, { original = false } = {}) => `${original ? 'แนวข้อสอบ' : 'ข้อสอบ'} ก.พ. ปี ${year}${round ? ` (${round})` : ''}`;
 
 export function shuffle(arr) {
   const a = [...arr];
@@ -108,12 +112,12 @@ export async function createAttempt({ userId, mode, categoryId = null, count = 1
   } else if (mode === 'year') {
     // One year's paper, in the paper's own order (analytic → English → civil when no order is stored).
     const q = db('questions as q').join('exam_categories as c', 'c.id', 'q.category_id')
-      .where('q.status', 'approved').where('q.exam_year', year).select('q.id');
+      .where('q.status', 'approved').where('q.exam_year', year).select('q.id', 'q.source_type');
     if (round) q.where('q.exam_round', round); else q.whereNull('q.exam_round');
     const rows = await q.orderByRaw("CASE c.subject WHEN 'analytic' THEN 0 WHEN 'english' THEN 1 ELSE 2 END")
       .orderByRaw('CASE WHEN q.exam_order IS NULL THEN 1 ELSE 0 END').orderBy('q.exam_order').orderBy('q.id');
     ids = rows.map((r) => r.id).slice(0, 200);
-    title = yearTitle(year, round);
+    title = yearTitle(year, round, { original: rows.every((r) => r.source_type !== 'public') });
     timeLimit = Math.max(600, Math.round((FULL_PAPER.minutes * 60 * ids.length) / FULL_PAPER.total));
   } else if (mode === 'review') {
     ids = await dueReviewIds(userId, count);
@@ -157,7 +161,7 @@ export async function attemptView(a) {
     return {
       id: qid, category_name: row.category_name, subject: row.subject, difficulty: row.difficulty, stem: q.stem, choices: shownChoices,
       ai_made: row.source_type === 'ai_generated',
-      source: row.exam_year ? row.source_note : null, // attribution for questions from a year's paper
+      source: row.exam_year && row.source_type === 'public' ? row.source_note : null, // attribution for licensed papers
       chosen: ans?.chosen_index != null ? order.indexOf(ans.chosen_index) : null,
       flagged: Boolean(ans?.flagged),
       ...(reveal ? { correct: order.indexOf(row.answer_index), is_correct: Boolean(ans?.is_correct), explanation: row.explanation } : {}),

@@ -20,7 +20,8 @@
     "test:mysql": "node scripts/test-mysql.js",
     "admin:password": "node scripts/admin-password.js",
     "seed:questions": "node scripts/import-questions.js",
-    "seed:postings": "node scripts/import-postings.js"
+    "seed:postings": "node scripts/import-postings.js",
+    "seed:papers": "node scripts/import-past-papers.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
