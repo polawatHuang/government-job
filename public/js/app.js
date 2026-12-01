@@ -114,7 +114,7 @@ await shell().catch(() => {});
 offlineBadge();
 bell();
 import('./fx.js?v=5').then((m) => m.initFx()).catch((e) => console.warn('fx', e));
-if (!['exam-take', 'tutor', 'exam-offline', 'story-new', 'interview'].includes(document.body.dataset.page)) {
+if (!['exam-take', 'tutor', 'exam-offline', 'story-new', 'interview', 'admin'].includes(document.body.dataset.page)) {
   import('./chatbot.js?v=5').then((m) => m.initChatbot()).catch((e) => console.warn('chatbot', e));
 }
 

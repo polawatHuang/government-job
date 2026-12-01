@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { db } from '../db.js';
 import { ah, ok } from '../middleware/http.js';
 import { requireUser } from '../middleware/auth.js';
-import { addFriendUrl, createLinkCode, handleEvent, lineEnabled, pushMessages, replyMessages, verifySignature } from '../services/line.js';
+import { addFriendUrl, createLinkCode, lineEnabled, processEvent, verifySignature } from '../services/line.js';
 import { toLineMessages } from '../services/line-flex.js';
 
 const r = Router();
@@ -26,13 +26,6 @@ export async function lineWebhook(req, res) {
   let payload;
   try { payload = JSON.parse(req.body.toString('utf8')); } catch { return; }
   for (const ev of payload.events || []) {
-    try {
-      const reply = await handleEvent(ev);
-      if (!reply || !ev.replyToken) continue;
-      // A slow AI answer can outlive the reply token: fall back to a push message.
-      const messages = toLineMessages(reply);
-      try { await replyMessages(ev.replyToken, messages); }
-      catch (e) { if (ev.source?.userId) await pushMessages(ev.source.userId, messages); else throw e; }
-    } catch (e) { console.error('LINE event failed', e.message); }
+    try { await processEvent(ev, { toMessages: toLineMessages }); } catch (e) { console.error('LINE event failed', e.message); }
   }
 }

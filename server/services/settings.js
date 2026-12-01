@@ -46,6 +46,7 @@ export const SETTINGS = [
     { key: 'LINE_OA_ID', label: 'Basic ID', placeholder: '@xxxxxxx' },
     { key: 'LINE_AI_REPLY', label: 'ให้ AI ตอบแชทใน LINE OA', placeholder: 'on', options: ['on', 'off'] },
     { key: 'LINE_AI_DAILY_LIMIT', label: 'จำนวนคำถาม AI ต่อวัน (ผู้ที่ยังไม่เชื่อมบัญชี)', type: 'number', placeholder: '15' },
+    { key: 'LINE_HANDOFF_HOURS', label: 'พัก AI กี่ชั่วโมงหลังเจ้าหน้าที่ตอบ/ผู้ใช้ขอคุยกับเจ้าหน้าที่ (0 = จนกว่าจะเปิดเอง)', type: 'number', placeholder: '12' },
   ] },
   { group: 'line_login', title: 'LINE Login', icon: '🔐', fields: [
     { key: 'LINE_LOGIN_CHANNEL_ID', label: 'Channel ID' },

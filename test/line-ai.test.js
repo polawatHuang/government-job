@@ -35,7 +35,7 @@ before(async () => {
       aiRequests.push(JSON.parse(opts.body));
       return new Response(JSON.stringify({ choices: [{ message: { content: '**มีครับ** ดูได้ที่ [ค้นหางาน](/jobs.html)\n- ข้อ 1' } }], usage: { total_tokens: 12 }, base_resp: { status_code: 0 } }), { status: 200, headers: { 'content-type': 'application/json' } });
     }
-    if (u.startsWith('https://api.line.me')) { lineCalls.push({ url: u, body: JSON.parse(opts.body) }); return new Response('{}', { status: 200 }); }
+    if (u.startsWith('https://api.line.me')) { lineCalls.push({ url: u, body: opts.body ? JSON.parse(opts.body) : null }); return new Response('{}', { status: 200 }); }
     return new Response('no', { status: 503 });
   };
   server = createApp().listen(0);
@@ -90,7 +90,10 @@ test('the conversation is remembered, and "เริ่มใหม่" clears i
   assert.equal(msgs.at(-1).content, 'สอบภาค ก. ต้องอ่านอะไรบ้าง');
   assert.ok(msgs.some((m) => m.role === 'user' && m.content === 'มีงานธุรการที่เชียงใหม่ไหม'), 'earlier turn sent as history');
   assert.match(await send('เริ่มใหม่'), /เริ่มคุยใหม่/);
-  assert.equal((await db('line_chat_messages').where({ line_user_id: 'U1' }).count({ n: '*' }))[0].n, 0);
+  // The chat stays in the admin inbox, but the AI no longer sees what came before.
+  await send('ต่อเลย');
+  assert.ok(!aiRequests.at(-1).messages.some((m) => m.content === 'มีงานธุรการที่เชียงใหม่ไหม'));
+  assert.ok(Number((await db('line_chat_messages').where({ line_user_id: 'U1' }).count({ n: '*' }))[0].n) > 0);
 });
 
 test('accounts not linked to the website get a daily limit', async () => {

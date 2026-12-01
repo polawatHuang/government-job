@@ -1,4 +1,5 @@
 import { $, $$, api, esc, getMe, getMeta, thDate, toast } from '../lib.js';
+import { renderLineInbox } from './admin-line.js';
 
 const me = await getMe();
 if (!me) {
@@ -21,12 +22,23 @@ const body = $('#tab-body');
 const modal = $('#edit-modal');
 const editForm = $('#edit-form');
 // admin.html#questions etc. opens that tab directly.
-let tab = ['questions', 'sources', 'settings', 'legal', 'payments', 'community', 'system'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'needs_review';
+let tab = ['questions', 'sources', 'settings', 'legal', 'payments', 'community', 'system', 'line'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'needs_review';
 
 const STATUS_CHIP = { needs_review: 'warn', pending: 'info', error: 'danger', published: 'ok', rejected: 'muted' };
 
+// Badge on the "💬 แชท LINE" tab: unread chats; amber when someone is waiting for a human.
+function lineBadge(counts) {
+  const b = $('#line-badge');
+  if (!b || !counts) return;
+  const n = Math.max(Number(counts.unread || 0), Number(counts.handoff || 0));
+  b.hidden = !n;
+  b.textContent = n > 99 ? '99+' : String(n);
+  b.classList.toggle('tab-badge--warn', Boolean(counts.handoff));
+}
+
 async function loadOverview() {
   const o = await api('/admin/overview');
+  lineBadge(o.line);
   const c = o.counts;
   $('#admin-kpis').innerHTML = [
     ['รอตรวจ', c.needs_review || 0, '🕵️'], ['เผยแพร่', c.published || 0, '✅'],
@@ -530,6 +542,7 @@ async function render() {
     else if (tab === 'community') await renderCommunity();
     else if (tab === 'settings') await renderSettings();
     else if (tab === 'legal') await renderLegal();
+    else if (tab === 'line') { await renderLineInbox(body, { isActive: () => tab === 'line', onCounts: lineBadge }); loadOverview().catch(() => {}); }
     else { await renderPostings(tab); loadOverview(); }
   } catch (e) { body.innerHTML = `<div class="card">${esc(e.message)}</div>`; }
 }
@@ -683,3 +696,4 @@ $('#harvest-btn').addEventListener('click', async () => {
 
 render();
 pollHarvest();
+if (!['needs_review', 'pending', 'error', 'published', 'rejected', 'system', 'line'].includes(tab)) loadOverview().catch(() => {}); // LINE badge

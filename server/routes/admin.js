@@ -20,6 +20,8 @@ import { smtp } from '../services/mailer.js';
 import * as webpush from 'web-push';
 import { chat, chatJson as chatJsonAi } from '../ai/minimax.js';
 import { legalDraftMessages } from '../ai/prompts.js';
+import { chatThread, inboxCounts, listChats, mediaMessage, sendAsAdmin, updateChat } from '../services/line-inbox.js';
+import { getContent, lineEnabled } from '../services/line-api.js';
 
 const r = Router();
 r.use(requireUser, requireAdmin);
@@ -34,7 +36,42 @@ r.get('/overview', ah(async (_req, res) => {
     .select(db.raw('COUNT(*) as calls'), db.raw('SUM(total_tokens) as tokens'), db.raw('SUM(CASE WHEN ok THEN 0 ELSE 1 END) as errors')).first();
   const byPurpose = await db('ai_usage_log').where('created_at', '>=', since).select('purpose').sum({ tokens: 'total_tokens' }).count({ calls: 'id' }).groupBy('purpose');
   const runs = await db('cron_runs').orderBy('id', 'desc').limit(15);
-  ok(res, { counts, ai_enabled: aiEnabled(), usage_today: usage, usage_by_purpose: byPurpose, cron_runs: runs });
+  ok(res, { counts, ai_enabled: aiEnabled(), usage_today: usage, usage_by_purpose: byPurpose, cron_runs: runs, line: await inboxCounts() });
+}));
+
+// ---------------- LINE inbox (รวมแชต LINE) ----------------
+const LineId = z.string().regex(/^U[\w-]{1,63}$/); // LINE user ids look like U + 32 hex
+r.get('/line/chats', ah(async (req, res) => {
+  const filter = ['all', 'unread', 'handoff', 'paused', 'open'].includes(req.query.filter) ? req.query.filter : 'all';
+  ok(res, { ...(await listChats({ filter, q: req.query.q || '' })), line_enabled: lineEnabled(), ai_enabled: aiEnabled() && process.env.LINE_AI_REPLY !== 'off' });
+}));
+r.get('/line/chats/:id', ah(async (req, res) => {
+  const id = LineId.parse(req.params.id);
+  ok(res, await chatThread(id, { before: req.query.before ? Number(req.query.before) : null, after: req.query.after ? Number(req.query.after) : null }));
+}));
+r.post('/line/chats/:id/messages', ah(async (req, res) => {
+  const id = LineId.parse(req.params.id);
+  const { text } = z.object({ text: z.string().trim().min(1).max(2000) }).parse(req.body);
+  const sent = await sendAsAdmin(id, text, req.user);
+  await audit(req, 'line_reply', `line:${id}`, { via: sent.via });
+  ok(res, sent, 201);
+}));
+r.put('/line/chats/:id', ah(async (req, res) => {
+  const id = LineId.parse(req.params.id);
+  const body = z.object({ ai: z.boolean().optional(), done: z.boolean().optional() }).parse(req.body);
+  await updateChat(id, body);
+  ok(res, (await chatThread(id, { limit: 1, markRead: false })).contact);
+}));
+// Images/files a user sent: streamed from LINE (which keeps them only for a while).
+r.get('/line/chats/:id/media/:mid', ah(async (req, res) => {
+  const id = LineId.parse(req.params.id);
+  const mid = z.string().regex(/^\d{1,32}$/).parse(req.params.mid);
+  if (!(await mediaMessage(id, mid))) throw new HttpError(404, 'ไม่พบไฟล์');
+  const upstream = await getContent(mid).catch(() => null);
+  if (!upstream?.ok) throw new HttpError(upstream?.status === 404 ? 410 : 409, upstream ? 'LINE ไม่เก็บไฟล์นี้แล้ว' : 'เชื่อมต่อ LINE ไม่ได้');
+  const type = upstream.headers.get('content-type') || 'application/octet-stream';
+  res.set({ 'Content-Type': type, 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': type.startsWith('image/') ? 'inline' : 'attachment' });
+  res.send(Buffer.from(await upstream.arrayBuffer()));
 }));
 
 r.get('/postings', ah(async (req, res) => {

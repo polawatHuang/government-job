@@ -36,7 +36,7 @@ export function createApp() {
         scriptSrc: ["'self'", 'https://cdnjs.cloudflare.com', 'https://unpkg.com', 'https://cdn.jsdelivr.net'],
         styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com', 'https://unpkg.com', 'https://cdnjs.cloudflare.com'],
         fontSrc: ["'self'", 'https://fonts.gstatic.com'],
-        imgSrc: ["'self'", 'data:', 'https://*.tile.openstreetmap.org', 'https://*.basemaps.cartocdn.com'],
+        imgSrc: ["'self'", 'data:', 'https://*.tile.openstreetmap.org', 'https://*.basemaps.cartocdn.com', 'https://profile.line-scdn.net', 'https://sprofile.line-scdn.net'],
         connectSrc: ["'self'"],
         frameSrc: ["'self'"],
         upgradeInsecureRequests: config.isProd ? [] : null,
