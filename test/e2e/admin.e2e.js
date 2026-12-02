@@ -201,4 +201,98 @@ test('หน้าแรก: สถานะระบบ (AI, token วันน
   await page.context().close();
 });
 
+// ---------------- ใบ 03: ตัวเลขงานค้างบนเมนู ----------------
+const badge = (page, id) => page.locator(`nav#admin-nav a[href="#${id}"] .nav-badge`);
+const badgeState = (page, id) => badge(page, id).evaluate((el) => (el.hidden ? null : { text: el.textContent.trim(), tone: el.dataset.tone, label: el.getAttribute('aria-label') }));
+// นับคำขอ /api/admin/overview ที่หน้าเว็บส่ง
+const countOverview = (page) => { const c = { n: 0 }; page.on('request', (r) => { if (r.url().endsWith('/api/admin/overview')) c.n++; }); return c; };
+
+test('ตัวเลขงานค้างขึ้นข้างเมนูที่ถูก ด้วยสีที่ถูก และมี aria-label', async () => {
+  // จากเทสต์ก่อนหน้า: ประกาศรอตรวจ 2, แชตรอเจ้าหน้าที่ 1 (ยังไม่อ่าน 1), รอบดึงประกาศล่าสุดล้มเหลว
+  const page = await open();
+  await page.goto(`${srv.base}/admin.html#home`);
+  await ready(page, 'home');
+  const postings = await badgeState(page, 'postings');
+  assert.deepEqual([postings.text, postings.tone], ['2', 'warn']);
+  assert.match(postings.label, /รอตรวจ 2 รายการ/);
+  const line = await badgeState(page, 'line');
+  assert.deepEqual([line.text, line.tone], ['1', 'danger']);
+  assert.match(line.label, /รอเจ้าหน้าที่ 1 รายการ/);
+  assert.deepEqual(await badgeState(page, 'harvest'), { text: '!', tone: 'danger', label: 'รอบดึงประกาศล่าสุดล้มเหลว' });
+  for (const id of ['home', 'add', 'sources', 'questions', 'news', 'legal', 'community', 'payments', 'system', 'settings']) assert.equal(await badgeState(page, id), null, id);
+  await page.context().close();
+});
+
+test('อัปเดตเองทุก 60 วินาทีขณะเปิดแท็บ หยุดเมื่อซ่อนแท็บ และอัปเดตทันทีเมื่อกลับมา', async () => {
+  const page = await open();
+  await page.clock.install();
+  const req = countOverview(page);
+  await page.goto(`${srv.base}/admin.html#news`);
+  await ready(page, 'news');
+  assert.equal(await badgeState(page, 'questions'), null);
+  const cat = new Database(srv.env.DB_FILE).prepare('SELECT id FROM exam_categories LIMIT 1').get().id;
+  sql("INSERT INTO questions (category_id, stem, choices, answer_index, source_type, content_hash, status) VALUES (?, 'โจทย์ E2E', '[\"1\",\"2\",\"3\",\"4\"]', 0, 'ai_generated', 'e2e-badge-q1', 'needs_review')", cat);
+  const before = req.n;
+  await page.clock.runFor(59000);
+  assert.equal(req.n, before, 'ยังไม่ครบ 60 วินาที');
+  await page.clock.runFor(2000);
+  await page.waitForFunction(() => !document.querySelector('nav#admin-nav a[href="#questions"] .nav-badge').hidden);
+  assert.deepEqual((await badgeState(page, 'questions')).text, '1');
+
+  // ซ่อนแท็บ: ไม่ยิงคำขอเลย
+  const setVisible = (v) => page.evaluate((visible) => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (visible ? 'visible' : 'hidden') });
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => !visible });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, v);
+  await setVisible(false);
+  const hiddenAt = req.n;
+  await page.clock.runFor(5 * 60000);
+  assert.equal(req.n, hiddenAt, 'ไม่ยิงคำขอขณะแท็บถูกซ่อน');
+  await setVisible(true);
+  await page.waitForTimeout(300);
+  assert.equal(req.n, hiddenAt + 1, 'กลับมาแล้วอัปเดตทันที');
+  await page.context().close();
+});
+
+test('เน็ตหลุด: เก็บตัวเลขเดิมไว้ ไม่ขึ้น error และลองใหม่รอบถัดไป', async () => {
+  const page = await open();
+  await page.clock.install();
+  await page.goto(`${srv.base}/admin.html#news`);
+  await ready(page, 'news');
+  const before = await badgeState(page, 'postings');
+  assert.ok(before);
+  await page.route('**/api/admin/overview', (r) => r.abort('internetdisconnected'));
+  await page.clock.runFor(61000);
+  await page.waitForTimeout(300);
+  assert.deepEqual(await badgeState(page, 'postings'), before);
+  assert.equal(await page.locator('.toast').count(), 0, 'ไม่ขึ้นข้อความ error');
+  await page.unroute('**/api/admin/overview');
+  sql("UPDATE job_postings SET status = 'published' WHERE slug = 'e2e-1'");
+  await page.clock.runFor(61000);
+  await page.waitForFunction(() => document.querySelector('nav#admin-nav a[href="#postings"] .nav-badge').textContent.trim() === '1');
+  await page.context().close();
+});
+
+test('หน้าแชต LINE กับตัวเลขบนเมนูตรงกัน', async () => {
+  const page = await open();
+  await page.goto(`${srv.base}/admin.html#line`);
+  await ready(page, 'line');
+  const o = await overview(page);
+  const st = await badgeState(page, 'line');
+  assert.equal(st.text, String(Math.max(o.todo.line_unread, o.todo.line_handoff)));
+  assert.equal(st.tone, o.todo.line_handoff ? 'danger' : 'warn');
+  await page.context().close();
+});
+
+test('มือถือ: ปุ่ม ☰ มีจุดบอกว่าในเมนูมีงานค้าง (สีแดงเมื่อมีคนรอ)', async () => {
+  const page = await open(true);
+  await page.goto(`${srv.base}/admin.html#home`);
+  await ready(page, 'home');
+  const btn = page.locator('#admin-menu-btn');
+  assert.equal(await btn.getAttribute('data-dot'), 'danger');
+  assert.match(await btn.getAttribute('aria-label'), /มีงานค้าง/);
+  await page.context().close();
+});
+
 test('ไม่มีข้อผิดพลาด JavaScript บนหน้า admin', () => assert.deepEqual(errors, []));

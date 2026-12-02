@@ -1159,7 +1159,11 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .admin-nav__link[aria-current="page"] { background: color-mix(in srgb, var(--brand) 12%, transparent); color: var(--brand); font-weight: 700; }
 .admin-nav__icon { width: 1.4em; text-align: center; flex-shrink: 0; }
 .admin-nav__label { flex: 1; min-width: 0; }
-.admin-nav .tab-badge { margin-left: auto; }
+.nav-badge { margin-left: auto; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; display: inline-grid; place-items: center; font-size: .74rem; font-weight: 700; line-height: 1; color: #fff; background: var(--warn); }
+.nav-badge[data-tone="danger"] { background: var(--danger); }
+.admin-menu-btn { position: relative; }
+.admin-menu-btn[data-dot]::after { content: ''; position: absolute; top: 6px; right: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 2px var(--bg-elev); }
+.admin-menu-btn[data-dot="danger"]::after { background: var(--danger); }
 .admin-backdrop { display: none; }
 .admin-substatus { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
 .admin-quick { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }

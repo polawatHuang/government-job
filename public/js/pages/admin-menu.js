@@ -47,3 +47,35 @@ export function parseRoute(rawHash = '') {
   if (PAGES[head]) return { id: head, sub: null, hash: `#${head}` };
   return { id: 'home', sub: null, hash: '#home' };
 }
+
+/**
+ * ตัวเลขงานค้างข้างเมนู (ใบ 03) จาก todo ของ /api/admin/overview และ harvest_last
+ * - ตัวเลข = ผลรวมงานค้างของเมนูนั้น ไม่แสดงเมื่อเป็น 0 เกิน 99 แสดง "99+"
+ * - สี: danger (แดง) เมื่อมีคนรอหรือมีข้อผิดพลาด สำคัญกว่า warn (ส้ม) = รอดำเนินการ
+ * - label สำหรับโปรแกรมอ่านหน้าจอ บอกรายละเอียดแยกแต่ละแบบ
+ * คืน { [menuId]: { text, tone, label } } เฉพาะเมนูที่มีงานค้าง
+ */
+export function menuBadges(todo = {}, harvest = null) {
+  const n = (k) => Number(todo?.[k] || 0);
+  const parts = (list) => list.filter(([v]) => v > 0).map(([v, what]) => `${what} ${v} รายการ`).join(', ');
+  const out = {};
+  const put = (id, total, danger, label) => {
+    if (total > 0) out[id] = { text: total > 99 ? '99+' : String(total), tone: danger ? 'danger' : 'warn', label };
+  };
+  put('postings', n('postings_review') + n('postings_error'), n('postings_error') > 0,
+    parts([[n('postings_review'), 'รอตรวจ'], [n('postings_error'), 'AI อ่านไม่สำเร็จ']]));
+  // แชตที่รอเจ้าหน้าที่ส่วนใหญ่ก็ยังไม่อ่านด้วย จึงใช้ค่ามากสุด ไม่บวกกัน (ตัวเลขเดียวกับหน้าแชต)
+  put('line', Math.max(n('line_unread'), n('line_handoff')), n('line_handoff') > 0,
+    parts([[n('line_handoff'), 'รอเจ้าหน้าที่'], [n('line_unread'), 'ยังไม่อ่าน']]));
+  put('community', n('stories_pending') + n('stories_verify') + n('comments_pending') + n('reports_open'), n('reports_open') > 0,
+    parts([[n('reports_open'), 'รายงาน'], [n('stories_pending'), 'เรื่องเล่ารอตรวจ'], [n('stories_verify'), 'หลักฐานรอตรวจ'], [n('comments_pending'), 'คอมเมนต์รอตรวจ']]));
+  put('payments', n('payments_failed'), false, parts([[n('payments_failed'), 'สลิปตรวจไม่ผ่าน']]));
+  put('questions', n('questions_review'), false, parts([[n('questions_review'), 'ข้อสอบรอตรวจ']]));
+  if (harvest?.status === 'error') out.harvest = { text: '!', tone: 'danger', label: 'รอบดึงประกาศล่าสุดล้มเหลว' };
+  return out;
+}
+/** สีของจุดบนปุ่ม ☰: danger ถ้ามีเมนูไหนแดง, warn ถ้ามีแต่ส้ม, null ถ้าไม่มีงานค้าง */
+menuBadges.summaryTone = (badges) => {
+  const tones = Object.values(badges).map((b) => b.tone);
+  return tones.includes('danger') ? 'danger' : tones.length ? 'warn' : null;
+};

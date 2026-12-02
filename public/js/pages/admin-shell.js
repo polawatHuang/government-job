@@ -1,9 +1,55 @@
 // โครงหน้าหลังบ้าน: เมนูซ้ายแบ่งหมวด, ลิ้นชักบนมือถือ และ router ของ location.hash
 // เนื้อหาของแต่ละหน้า render ใน admin.js (ส่งเข้ามาทาง onNavigate)
 import { $ } from '../lib.js';
-import { MENU, PAGES, parseRoute } from './admin-menu.js';
+import { MENU, PAGES, menuBadges, parseRoute } from './admin-menu.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+// ---- ตัวเลขงานค้างข้างเมนู (ใบ 03) ----
+const menuBtnLabel = () => {
+  const btn = $('#admin-menu-btn');
+  const open = document.body.classList.contains('admin-drawer-open');
+  return `${open ? 'ปิดเมนู' : 'เปิดเมนู'}${btn?.dataset.dot ? ' (มีงานค้าง)' : ''}`;
+};
+
+/** วาดตัวเลขงานค้างข้างเมนู และจุดบนปุ่ม ☰ (มือถือ) จาก todo และ harvest_last ของ /api/admin/overview */
+export function setBadges(todo, harvest) {
+  const badges = menuBadges(todo, harvest);
+  document.querySelectorAll('#admin-nav [data-badge]').forEach((el) => {
+    const b = badges[el.dataset.badge];
+    el.hidden = !b;
+    if (!b) { el.removeAttribute('aria-label'); return; }
+    el.textContent = b.text;
+    el.dataset.tone = b.tone;
+    el.setAttribute('aria-label', b.label);
+    el.title = b.label;
+  });
+  const btn = $('#admin-menu-btn');
+  const dot = menuBadges.summaryTone(badges);
+  if (dot) btn.dataset.dot = dot; else delete btn.dataset.dot;
+  btn.setAttribute('aria-label', menuBtnLabel());
+}
+
+/**
+ * เรียก load() ทุก 60 วินาทีเฉพาะตอนแท็บเปิดอยู่ (ไม่ยิงคำขอตอนผู้ดูแลไม่ได้ดูหน้า)
+ * ซ่อนแท็บแล้วหยุด กลับมาแล้วอัปเดตทันที เรียกไม่สำเร็จ (เน็ตหลุด) เก็บตัวเลขเดิมไว้และลองใหม่รอบถัดไป
+ */
+export function startBadgePolling(load, everyMs = 60000) {
+  let timer = 0;
+  let round = 0; // สลับแท็บเร็วๆ ระหว่างคำขอยังไม่ตอบ: รอบเก่าต้องไม่ตั้งเวลาซ้อน (ไม่อย่างนั้นยิงถี่เกิน)
+  const tick = async () => {
+    clearTimeout(timer);
+    const mine = ++round;
+    if (document.visibilityState === 'hidden') return;
+    try { await load(); } catch { /* เก็บตัวเลขเดิม ไม่แจ้ง error ซ้ำๆ */ }
+    if (mine === round && document.visibilityState !== 'hidden') timer = setTimeout(tick, everyMs);
+  };
+  document.addEventListener('visibilitychange', () => {
+    clearTimeout(timer);
+    if (document.visibilityState !== 'hidden') tick();
+  });
+  timer = setTimeout(tick, everyMs);
+}
 
 /**
  * mountShell({ onNavigate }) วาดเมนูและเริ่ม router
@@ -17,7 +63,7 @@ export function mountShell({ onNavigate }) {
 
   nav.innerHTML = MENU.map(({ group, items }) => `<div class="admin-nav__group">
       <p class="admin-nav__group-title">${esc(group)}</p>
-      <ul>${items.map((it) => `<li><a class="admin-nav__link" href="#${it.id}"><span class="admin-nav__icon" aria-hidden="true">${it.icon}</span><span class="admin-nav__label">${esc(it.label)}</span>${it.id === 'line' ? '<span class="tab-badge" id="line-badge" hidden></span>' : ''}</a></li>`).join('')}</ul>
+      <ul>${items.map((it) => `<li><a class="admin-nav__link" href="#${it.id}"><span class="admin-nav__icon" aria-hidden="true">${it.icon}</span><span class="admin-nav__label">${esc(it.label)}</span><span class="nav-badge" data-badge="${it.id}"${it.id === 'line' ? ' id="line-badge"' : ''} hidden></span></a></li>`).join('')}</ul>
     </div>`).join('');
 
   // ---- ลิ้นชักบนมือถือ ----
@@ -25,7 +71,7 @@ export function mountShell({ onNavigate }) {
   const setOpen = (open) => {
     document.body.classList.toggle('admin-drawer-open', open);
     btn.setAttribute('aria-expanded', String(open));
-    btn.setAttribute('aria-label', open ? 'ปิดเมนู' : 'เปิดเมนู');
+    btn.setAttribute('aria-label', menuBtnLabel());
     backdrop.hidden = !open;
     if (open) nav.querySelector('[aria-current="page"], a')?.focus();
   };

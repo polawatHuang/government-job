@@ -2,7 +2,7 @@ import { $, $$, api, esc, getMe, getMeta, thDate, toast } from '../lib.js';
 import { renderLineInbox } from './admin-line.js';
 import { renderNewsAdmin } from './admin-news.js';
 import { MENU, POSTING_STATUSES, POSTING_STATUS_LABEL } from './admin-menu.js';
-import { mountShell } from './admin-shell.js';
+import { mountShell, setBadges, startBadgePolling } from './admin-shell.js';
 
 const me = await getMe();
 if (!me) {
@@ -29,14 +29,11 @@ let route = { id: 'home', sub: null };
 
 const STATUS_CHIP = { needs_review: 'warn', pending: 'info', error: 'danger', published: 'ok', rejected: 'muted' };
 
-// Badge on the "💬 แชท LINE" tab: unread chats; amber when someone is waiting for a human.
+// หน้าแชต LINE อัปเดตตัวเลขแชตของตัวเองเป็นระยะ: ใส่เข้าไปในชุดตัวเลขเดียวกับเมนู ให้ตรงกันเสมอ
 function lineBadge(counts) {
-  const b = $('#line-badge');
-  if (!b || !counts) return;
-  const n = Math.max(Number(counts.unread || 0), Number(counts.handoff || 0));
-  b.hidden = !n;
-  b.textContent = n > 99 ? '99+' : String(n);
-  b.classList.toggle('tab-badge--warn', Boolean(counts.handoff));
+  if (!counts || !overview) return;
+  overview.todo = { ...overview.todo, line_unread: Number(counts.unread || 0), line_handoff: Number(counts.handoff || 0) };
+  setBadges(overview.todo, overview.harvest_last);
 }
 
 // การ์ด "งานที่ต้องทำ" บนหน้าแรก: ตัวเลขจาก /admin/overview → todo (นิยามใน docs/changes/admin-dashboard-redesign/spec.md)
@@ -57,7 +54,7 @@ const TODO_CARDS = [
 let overview = null; // ผลล่าสุดของ /admin/overview
 async function loadOverview() {
   overview = await api('/admin/overview');
-  lineBadge(overview.line);
+  setBadges(overview.todo, overview.harvest_last);
   return overview;
 }
 
@@ -764,4 +761,6 @@ $('#harvest-btn').addEventListener('click', async () => {
 
 mountShell({ onNavigate: (r) => { route = r; return render(); } });
 pollHarvest(); // สถานะรอบดึงประกาศที่กำลังรัน (แจ้งเตือนเมื่อเสร็จแม้อยู่หน้าอื่น)
-if (!['home', 'postings', 'line'].includes(route.id)) loadOverview().catch(() => {}); // ตัวเลขแชต LINE ข้างเมนู
+// ตัวเลขงานค้างข้างเมนู: หน้าแรก หน้าตรวจประกาศ และหน้าแชตโหลดเองอยู่แล้ว หน้าอื่นโหลดครั้งแรกที่นี่ แล้วอัปเดตทุก 60 วินาที
+if (!['home', 'postings', 'line'].includes(route.id)) loadOverview().catch(() => {});
+startBadgePolling(loadOverview);

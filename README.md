@@ -85,7 +85,11 @@
   - เรื่องเล่า หลักฐาน คอมเมนต์รอตรวจ และรายงาน
   - ข้อสอบรอตรวจ
   - ด้านล่างมีสถานะระบบ: AI, token วันนี้, รอบดึงประกาศล่าสุด, ระบบชำระเงิน
-- แผนต่อไป: ตัวเลขงานค้างบนเมนู และค้นหาคำสั่งด้วย Ctrl+K ดู [docs/changes/admin-dashboard-redesign](docs/changes/admin-dashboard-redesign/FLOW.md)
+- ตัวเลขงานค้างข้างเมนู:
+  - แดง = มีคนรอหรือมีข้อผิดพลาด, ส้ม = รอดำเนินการ
+  - อัปเดตเองทุก 60 วินาทีเฉพาะตอนเปิดแท็บอยู่
+  - บนมือถือปุ่ม ☰ มีจุดบอกว่ามีงานค้าง
+- แผนต่อไป: ค้นหาคำสั่งด้วย Ctrl+K ดู [docs/changes/admin-dashboard-redesign](docs/changes/admin-dashboard-redesign/FLOW.md)
 
 ## หน้าตั้งค่า API (Admin → 🔑 ตั้งค่า API)
 - ใส่ key ทุกบริการได้ในหน้าเดียว: MiniMax, Slip2Go, พร้อมเพย์/ราคาแพ็กเกจ, SMTP, Web Push (กดสร้างคีย์ได้), LINE OA, LINE Login, scraper/geocoder
