@@ -3,7 +3,7 @@ import { $, api, esc, getMe, loadScript, money, reveal, thDate, toast } from '..
 
 const QR_LIB = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
 const me = await getMe();
-const { tiers, features, plans, billing_enabled: billingOn } = await api('/billing/plans');
+const { tiers, features, plans, billing_enabled: billingOn, billing_missing: billingMissing } = await api('/billing/plans');
 let mine = me ? await api('/billing/me').catch(() => null) : null;
 
 const limitText = (v) => (v == null ? 'ไม่จำกัด' : `${v} ครั้ง/วัน`);
@@ -22,7 +22,9 @@ function renderPlans() {
         ${featureList('pro')}
         <li>สนับสนุนให้เราพัฒนาข้อสอบใหม่ทุกสัปดาห์</li>
       </ul>
-      <button class="btn btn--primary btn--glow btn--block" data-buy="${key}">${isPro ? 'ต่ออายุ' : 'อัปเกรดเลย'}</button>
+      ${billingOn
+    ? `<button class="btn btn--primary btn--glow btn--block" data-buy="${key}">${isPro ? 'ต่ออายุ' : 'อัปเกรดเลย'}</button>`
+    : '<button class="btn btn--block" type="button" disabled aria-disabled="true">เปิดให้ชำระเงินเร็วๆ นี้</button>'}
     </article>`;
   }).join('');
   $('#plans').innerHTML = `<article class="plan glass reveal">
@@ -142,5 +144,14 @@ async function upload(p, file) {
 renderPlans();
 renderMine();
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-buy]'); if (b) checkout(b.dataset.buy); });
-if (!billingOn) $('#plans').insertAdjacentHTML('afterend', '<p class="small muted" style="text-align:center">ระบบชำระเงินจะเปิดให้บริการเร็วๆ นี้</p>');
+if (!billingOn) {
+  // ผู้ดูแลเห็นว่าขาดค่าไหน และไปกรอกได้ทันที ส่วนผู้ใช้ทั่วไปเห็นแค่ว่ายังไม่เปิด
+  const adminNote = billingMissing?.length
+    ? `<div class="card billing-setup" role="note"><strong>สำหรับผู้ดูแลระบบ: ยังเปิดรับชำระเงินไม่ได้ เพราะยังไม่ได้ตั้งค่า</strong>
+        <ul>${billingMissing.map((m) => `<li>${esc(m.label)}</li>`).join('')}</ul>
+        <a class="btn btn--primary btn--sm" href="/admin.html#settings">ไปที่ ตั้งค่า API</a>
+        <p class="small muted">กรอกครบแล้วระบบเปิดให้ชำระเงินทันที ไม่ต้องรีสตาร์ท (ดูวิธีสมัคร Slip2Go ใน README หัวข้อ "ตั้งค่า Tier และ Slip2Go")</p></div>`
+    : '';
+  $('#plans').insertAdjacentHTML('afterend', `<p class="small muted" style="text-align:center">ระบบชำระเงินจะเปิดให้บริการเร็วๆ นี้</p>${adminNote}`);
+}
 reveal();

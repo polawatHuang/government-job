@@ -6,14 +6,17 @@ import { db } from '../db.js';
 import { ah, ok } from '../middleware/http.js';
 import { requireUser } from '../middleware/auth.js';
 import { FEATURE_LABELS, TIERS, activeSubscription, purchasablePlans, usageToday, userTier } from '../services/plans.js';
-import { billingEnabled, createPayment, paymentView, submitSlip } from '../services/billing.js';
+import { billingEnabled, billingMissing, createPayment, paymentView, submitSlip } from '../services/billing.js';
 import { needsVerifiedEmail } from '../services/accounts.js';
 import { HttpError } from '../middleware/http.js';
 
 const r = Router();
 
 r.get('/plans', ah(async (req, res) => {
-  ok(res, { tiers: TIERS, features: FEATURE_LABELS, plans: purchasablePlans(), billing_enabled: billingEnabled() });
+  const data = { tiers: TIERS, features: FEATURE_LABELS, plans: purchasablePlans(), billing_enabled: billingEnabled() };
+  // ผู้ดูแลเห็นว่ายังขาดค่าไหน จะได้ไปกรอกที่หน้าตั้งค่า API (ผู้ใช้ทั่วไปไม่ต้องเห็นรายละเอียดการตั้งค่า)
+  if (req.user?.role === 'admin') data.billing_missing = billingMissing();
+  ok(res, data);
 }));
 
 r.use(requireUser);

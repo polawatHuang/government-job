@@ -7,12 +7,14 @@ import path from 'node:path';
 
 const freePort = () => new Promise((resolve) => { const s = net.createServer().listen(0, () => { const { port } = s.address(); s.close(() => resolve(port)); }); });
 
-export async function startServer() {
+export async function startServer(extraEnv = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'govjob-e2e-'));
   const port = await freePort();
   const env = {
     ...process.env, NODE_ENV: 'test', DB_CLIENT: 'sqlite', DB_FILE: path.join(dir, 'e2e.sqlite3'), STORAGE_DIR: path.join(dir, 'storage'),
     PORT: String(port), APP_URL: `http://127.0.0.1:${port}`, SMTP_HOST: '', MINIMAX_API_KEY: '', ADMIN_EMAILS: '',
+    SLIP2GO_API_URL: '', SLIP2GO_SECRET_KEY: '', PROMPTPAY_ID: '', PAYMENT_RECEIVER_ACCOUNT: '', PAYMENT_RECEIVER_NAME_TH: '',
+    ...extraEnv,
   };
   execFileSync(process.execPath, ['db/migrate.js'], { env, stdio: 'ignore' });
   execFileSync(process.execPath, ['db/seed.js', '--demo'], { env, stdio: 'ignore' });

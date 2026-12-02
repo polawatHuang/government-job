@@ -20,10 +20,19 @@ export function billingConfig() {
     displayName: env('PAYMENT_DISPLAY_NAME', env('PAYMENT_RECEIVER_NAME_TH')),
   };
 }
-export const billingEnabled = () => {
+// ค่าที่ต้องมีก่อนเปิดรับชำระเงิน (ตั้งได้ที่ Admin → ตั้งค่า API) ผู้รับเงินใส่เลขบัญชีหรือชื่อบัญชีอย่างใดอย่างหนึ่ง
+const REQUIRED = [
+  { key: 'SLIP2GO_API_URL', group: 'slip2go', label: 'Slip2Go API URL', ok: (c) => c.slip2goUrl },
+  { key: 'SLIP2GO_SECRET_KEY', group: 'slip2go', label: 'Slip2Go Secret Key', ok: (c) => c.slip2goKey },
+  { key: 'PROMPTPAY_ID', group: 'payment', label: 'PromptPay ID', ok: (c) => c.promptpayId },
+  { key: 'PAYMENT_RECEIVER_ACCOUNT', group: 'payment', label: 'เลขบัญชีผู้รับ หรือชื่อบัญชีผู้รับ (ไทย)', ok: (c) => c.receiverAccount || c.receiverNameTh },
+];
+/** ค่าที่ยังขาด (ว่าง = เปิดรับชำระเงินได้) */
+export const billingMissing = () => {
   const c = billingConfig();
-  return Boolean(c.slip2goUrl && c.slip2goKey && c.promptpayId && (c.receiverAccount || c.receiverNameTh));
+  return REQUIRED.filter((r) => !r.ok(c)).map(({ key, group, label }) => ({ key, group, label }));
 };
+export const billingEnabled = () => billingMissing().length === 0;
 
 // ---------- PromptPay QR (EMVCo merchant-presented, Thai QR standard) ----------
 const tlv = (id, value) => `${id}${String(value.length).padStart(2, '0')}${value}`;
@@ -106,6 +115,8 @@ export async function callSlip2go(body) {
 export async function createPayment(userId, planKey) {
   const plan = purchasablePlans()[planKey];
   if (!plan) throw Object.assign(new Error('ไม่พบแพ็กเกจ'), { status: 400 });
+  // ยังตั้งค่าไม่ครบ: ห้ามออก QR ให้ผู้ใช้โอน เพราะระบบตรวจสลิปและเปิดสิทธิ์ให้ไม่ได้
+  if (!billingEnabled()) throw Object.assign(new Error('ระบบชำระเงินยังไม่เปิดใช้งาน'), { status: 503, code: 'billing_disabled' });
   // Reuse a fresh pending payment for the same plan instead of piling up rows.
   const since = new Date(Date.now() - PAYMENT_TTL_HOURS * 3600000).toISOString().slice(0, 19).replace('T', ' ');
   let p = await db('payments').where({ user_id: userId, plan: planKey, status: 'pending' }).where('created_at', '>', since).orderBy('id', 'desc').first();

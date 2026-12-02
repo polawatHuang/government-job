@@ -562,6 +562,8 @@ body.no-tabbar .toasts { bottom: 24px; }
 .plan li { display: flex; gap: 8px; font-size: .92rem; }
 .plan li::before { content: "✓"; color: var(--ok); font-weight: 700; }
 .plan .ribbon { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); background: linear-gradient(120deg, #f59e0b, #ec4899); color: #fff; font-size: .75rem; font-weight: 700; padding: 4px 14px; border-radius: 999px; white-space: nowrap; }
+.billing-setup { margin: 0 auto 24px; max-width: 640px; display: grid; gap: 8px; }
+.billing-setup ul { margin: 0; padding-left: 1.2em; }
 .checkout { display: grid; gap: 18px; }
 @media (min-width: 900px) { .checkout { grid-template-columns: 1fr 1fr; } }
 .qr-box { display: grid; place-items: center; gap: 10px; padding: 20px; border-radius: 22px; background: #fff; color: #111; text-align: center; }
@@ -980,9 +982,11 @@ body.bot-open .bot-dock, .bot-dock[hidden], .bot-peek[hidden] { display: none; }
 .tutor__form.is-thinking textarea, .bot-form.is-thinking input { border-color: transparent; background: linear-gradient(var(--bg-elev), var(--bg-elev)) padding-box, var(--grad-ai) border-box; background-size: 100% 100%, 300% 100%; animation: shimmer 2.2s linear infinite; border-width: 2px; border-style: solid; }
 
 /* Pro plan: holographic shine sweep */
-.plan--pro { position: relative; overflow: hidden; }
-.plan--pro::after { content: ''; position: absolute; inset: -40% -60%; background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, .55) 50%, transparent 58%); transform: translateX(-60%); animation: shine 4.5s ease-in-out infinite; pointer-events: none; }
-@keyframes shine { 0%, 55% { transform: translateX(-60%); } 85%, 100% { transform: translateX(60%); } }
+/* ไม่ใส่ overflow: hidden ที่การ์ด เพราะจะตัดป้าย "ยอดนิยม" ที่ยื่นเหนือขอบการ์ด แสงวาววิ่งด้วย background-position ภายในขอบการ์ดแทน */
+.plan--pro { position: relative; }
+.plan--pro::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, .55) 50%, transparent 58%) no-repeat; background-size: 300% 100%; background-position: 100% 0; animation: shine 4.5s ease-in-out infinite; pointer-events: none; }
+.plan .ribbon { z-index: 2; }
+@keyframes shine { 0%, 55% { background-position: 100% 0; } 85%, 100% { background-position: 0% 0; } }
 
 /* Hero 3D on other pages: tucked into the top corner */
 .hero-3d.hero-3d--corner { inset: auto; top: -30px; right: -2%; left: auto; width: min(320px, 30%); height: 300px; mask-image: none; -webkit-mask-image: none; opacity: .95; }
