@@ -26,6 +26,7 @@ const modal = $('#edit-modal');
 const editForm = $('#edit-form');
 // หน้าที่เปิดอยู่ ({ id, sub }) ตั้งโดย router ใน admin-shell.js จาก location.hash (เช่น #questions, #postings/error)
 let route = { id: 'home', sub: null };
+// ทุกหน้าที่รอข้อมูลก่อนวาด ต้องเช็ค route อีกครั้งหลัง await: ผู้ดูแลอาจกดเมนูอื่นไปแล้ว (test/e2e/admin.e2e.js)
 
 const STATUS_CHIP = { needs_review: 'warn', pending: 'info', error: 'danger', published: 'ok', rejected: 'muted' };
 
@@ -60,6 +61,7 @@ async function loadOverview() {
 
 async function renderPostings(status) {
   const rows = await api('/admin/postings', { query: { status } });
+  if (route.id !== 'postings' || route.sub !== status) return; // เปลี่ยนเมนูหรือสถานะไปแล้ว
   if (!rows.length) { body.innerHTML = '<div class="empty card"><div class="empty__art">🎉</div><p class="muted">ไม่มีรายการ</p></div>'; return; }
   body.innerHTML = `<div class="table-wrap"><table><thead><tr><th>ประกาศ</th><th>สถานะ</th><th>ปิดรับ</th><th></th></tr></thead><tbody>
     ${rows.map((r) => `<tr>
@@ -139,6 +141,7 @@ async function openEditor(id) {
 
 async function renderSources() {
   const rows = await api('/admin/sources');
+  if (route.id !== 'sources') return; // เปิดเมนูอื่นไปแล้วระหว่างรอ: ไม่เขียนทับหน้านั้น
   body.innerHTML = `<div class="card">
     <h2>แหล่งข้อมูล</h2>
     <p class="muted small">ระบบจะไปดูแต่ละแหล่งทุกรอบ cron และเมื่อกด 🚀 เริ่มดึงประกาศ เคารพ robots.txt และหน่วงเวลาระหว่างคำขอ แบบ "auto" ให้ MiniMax หาประกาศเองจากหน้าเว็บหน่วยงาน</p>
@@ -172,6 +175,7 @@ async function renderSources() {
 
 async function renderSystem() {
   const o = await loadOverview();
+  if (route.id !== 'system') return; // เปิดเมนูอื่นไปแล้วระหว่างรอ: ไม่เขียนทับหน้านั้น
   body.innerHTML = `<div class="dash-grid">
     <section class="card"><h2>การใช้ AI วันนี้</h2>
       <p>${Number(o.usage_today?.calls || 0)} ครั้ง · ${Number(o.usage_today?.tokens || 0).toLocaleString('th-TH')} tokens · ผิดพลาด ${Number(o.usage_today?.errors || 0)}</p>
@@ -191,6 +195,7 @@ async function renderQuestions() {
   if (!categories.length) categories = (await api('/exam/categories')).categories;
   const catOptions = categories.map((c) => `<option value="${c.id}">${esc(c.name_th)} (${c.question_count})</option>`).join('');
   const data = await api('/admin/questions', { query: { status: qStatus } });
+  if (route.id !== 'questions') return; // เปิดเมนูอื่นไปแล้วระหว่างรอ: ไม่เขียนทับหน้านั้น
   const c = data.counts;
   body.innerHTML = `
     <section class="card harvest" id="qbank">
@@ -328,6 +333,7 @@ body.addEventListener('click', async (e) => {
 // ---------------- legal knowledge base ----------------
 async function renderLegal() {
   const rows = await api('/admin/legal');
+  if (route.id !== 'legal') return; // เปิดเมนูอื่นไปแล้วระหว่างรอ: ไม่เขียนทับหน้านั้น
   const card = (r) => `<article class="card" data-legal="${r.id}">
     <div class="chips"><span class="chip chip--${r.status === 'approved' ? 'ok' : 'warn'}">${r.status === 'approved' ? '✓ ตรวจแล้ว' : 'ร่าง รอตรวจ'}</span><span class="chip">${esc(r.law_name)}${r.section ? ` ${esc(r.section)}` : ''}</span></div>
     <h3>${esc(r.title)}</h3><p style="white-space:pre-line">${esc(r.content)}</p>
@@ -410,6 +416,7 @@ const LINE_HELP = {
 
 async function renderSettings() {
   const groups = await api('/admin/settings');
+  if (route.id !== 'settings') return; // เปิดเมนูอื่นไปแล้วระหว่างรอ: ไม่เขียนทับหน้านั้น
   const tests = new Set(['minimax', 'slip2go', 'email', 'push', 'line_oa', 'line_login']);
   body.innerHTML = `<div class="status-banner glass">🔒 ค่าลับเก็บแบบเข้ารหัสในฐานข้อมูล และจะไม่แสดงกลับมาเต็มๆ ค่าที่ตั้งในหน้านี้ใช้แทนค่าใน .env ทันทีโดยไม่ต้องรีสตาร์ท ทุกการแก้ไขถูกบันทึกในประวัติ (ไม่บันทึกตัวค่า)</div>
     <div class="dash-grid">${groups.map((g) => `<form class="card settings-group" data-group="${g.group}">
@@ -496,6 +503,7 @@ async function renderCommunity() {
         ${s.status === 'published' ? '<button class="btn btn--ghost btn--sm" data-sstatus="hidden">ซ่อน</button>' : ''}
       </div></article>`).join('') : '<div class="empty card"><p class="muted">ไม่มีรายการ</p></div>';
   }
+  if (route.id !== 'community') return; // เปิดเมนูอื่นไปแล้วระหว่างรอ: ไม่เขียนทับหน้านั้น
   body.innerHTML = `<div class="admin-tabs">${views.map(([k, l]) => `<button class="chip chip--btn" data-ctab="${k}" aria-pressed="${k === cTab}">${l}</button>`).join('')}</div><div style="display:grid;gap:12px">${html}</div>`;
   $$('[data-ctab]').forEach((b) => b.addEventListener('click', () => { cTab = b.dataset.ctab; renderCommunity(); }));
 }
@@ -519,6 +527,7 @@ body.addEventListener('click', async (e) => {
 // ---------------- payments ----------------
 async function renderPayments() {
   const d = await api('/admin/payments');
+  if (route.id !== 'payments') return; // เปิดเมนูอื่นไปแล้วระหว่างรอ: ไม่เขียนทับหน้านั้น
   body.innerHTML = `<section class="kpis" style="margin-top:0">
       <div class="kpi glass"><span class="kpi__label">รายได้รวม</span><strong class="kpi__value" style="font-size:1.6rem">฿${d.revenue.toLocaleString('th-TH')}</strong></div>
       <div class="kpi glass"><span class="kpi__label">ชำระสำเร็จ</span><strong class="kpi__value" style="font-size:1.6rem">${d.paid_count}</strong></div>
@@ -609,7 +618,7 @@ async function render() {
     else if (route.id === 'community') await renderCommunity();
     else if (route.id === 'settings') await renderSettings();
     else if (route.id === 'legal') await renderLegal();
-    else if (route.id === 'news') await renderNewsAdmin(body);
+    else if (route.id === 'news') await renderNewsAdmin(body, { isActive: () => route.id === 'news' });
     else if (route.id === 'line') { await renderLineInbox(body, { isActive: () => route.id === 'line', onCounts: lineBadge }); loadOverview().catch(() => {}); }
   } catch (e) { body.innerHTML = `<div class="card">${esc(e.message)}</div>`; }
 }

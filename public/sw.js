@@ -1,6 +1,6 @@
 // Service worker: offline app shell, smart caching, and Web Push.
 // Bump on deploys that change cached files (old caches are cleared on activate).
-const VERSION = 'v4-18';
+const VERSION = 'v4-19';
 const SHELL = `shell-${VERSION}`;
 const RUNTIME = `runtime-${VERSION}`;
 const PRECACHE = [

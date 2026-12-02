@@ -4,8 +4,9 @@ import { $, api, esc, md, toast } from '../lib.js';
 let editing = null; // post being edited (null = new)
 const blank = { title: '', slug: '', category: 'exam', summary: '', body: '', source_name: '', source_url: '', event_label: '', event_start: '', event_end: '', pinned: false, status: 'draft' };
 
-export async function renderNewsAdmin(body) {
+export async function renderNewsAdmin(body, { isActive = () => true } = {}) {
   const posts = await api('/admin/news');
+  if (!isActive()) return; // เปิดเมนูอื่นไปแล้วระหว่างรอ: ไม่เขียนทับหน้านั้น
   body.innerHTML = `<div class="news-admin">
     <section class="card">
       <div class="section__head" style="margin:0 0 10px"><h2>📰 ข่าวสาร (${posts.length})</h2><button class="btn btn--primary btn--sm" data-news-new>＋ เขียนข่าวใหม่</button></div>

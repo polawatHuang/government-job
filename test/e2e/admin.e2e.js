@@ -403,4 +403,30 @@ test('เปิดค้นหาได้จากช่องค้นหา�
   await phone.context().close();
 });
 
+// ---------------- กดเปลี่ยนเมนูเร็วๆ ระหว่างหน้ายังโหลด: หน้าเก่าต้องไม่เขียนทับหน้าใหม่ ----------------
+// แต่ละเมนูกับ API ที่หน้านั้นรอก่อนวาด (หน่วงคำตอบไว้ให้ผู้ดูแลกดเมนูอื่นทันก่อน)
+const SLOW = {
+  home: '**/api/admin/overview', postings: '**/api/admin/postings?*', sources: '**/api/admin/sources', questions: '**/api/admin/questions?*',
+  legal: '**/api/admin/legal', settings: '**/api/admin/settings', community: '**/api/admin/stories?*', payments: '**/api/admin/payments',
+  news: '**/api/admin/news', line: '**/api/admin/line/chats*', system: '**/api/admin/overview',
+};
+for (const [id, pattern] of Object.entries(SLOW)) {
+  test(`กดเมนู "${id}" แล้วเปลี่ยนไปเมนูอื่นทันที: หน้าเก่าที่โหลดเสร็จทีหลังไม่เขียนทับ`, async () => {
+    const page = await open();
+    await page.goto(`${srv.base}/admin.html#add`);
+    await ready(page, 'add');
+    await page.waitForTimeout(300); // ให้คำขอตอนเปิดหน้าเสร็จก่อน
+    await page.route(pattern, async (r) => { await new Promise((res) => setTimeout(res, 1200)); await r.continue().catch(() => {}); });
+    await page.locator(`nav#admin-nav a[href="#${id}"]`).click();
+    await page.locator('nav#admin-nav a[href="#add"]').click();
+    await ready(page, 'add');
+    await page.waitForTimeout(2000); // คำตอบที่หน่วงไว้กลับมาแล้ว
+    assert.equal((await page.locator('#admin-title').textContent()).trim(), 'เพิ่มจาก URL/PDF');
+    assert.equal((await page.locator('#tab-body').innerHTML()).trim(), '', `หน้า ${id} เขียนทับหน้า "เพิ่มจาก URL/PDF"`);
+    assert.ok(await page.locator('#add-form').isVisible());
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await page.context().close();
+  });
+}
+
 test('ไม่มีข้อผิดพลาด JavaScript บนหน้า admin', () => assert.deepEqual(errors, []));
