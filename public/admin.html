@@ -14,52 +14,49 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/app.css?v=19">
+<link rel="stylesheet" href="/css/app.css?v=20">
 </head>
 <body data-page="admin">
 <div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
 <header id="app-header"></header>
-<main id="main" class="container">
-  <h1 style="font-size:1.8rem;margin-top:20px">ระบบหลังบ้าน</h1>
-  <section class="kpis" id="admin-kpis"></section>
-
-  <section class="card harvest" id="harvest">
-    <div class="harvest__head">
-      <div>
-        <h2>🚀 ดึงประกาศรับสมัครงานราชการทั่วประเทศ</h2>
-        <p class="muted small">กดปุ่มเดียว ระบบจะเข้าเว็บไซต์หน่วยงานรัฐทุกแห่งในแหล่งข้อมูล ให้ MiniMax คัดลิงก์ประกาศรับสมัคร แล้วอ่านและสรุปประกาศใหม่ให้อัตโนมัติ</p>
+<main id="main" class="container admin">
+  <div class="admin-layout">
+    <div class="admin-backdrop" id="admin-backdrop" hidden></div>
+    <nav class="admin-nav" id="admin-nav" aria-label="เมนูผู้ดูแลระบบ"></nav>
+    <div class="admin-main">
+      <div class="admin-top">
+        <button class="btn btn--ghost btn--icon admin-menu-btn" id="admin-menu-btn" type="button" aria-controls="admin-nav" aria-expanded="false" aria-label="เปิดเมนู">☰</button>
+        <div>
+          <p class="admin-top__crumb small muted">ระบบหลังบ้าน</p>
+          <h1 id="admin-title" tabindex="-1">ระบบหลังบ้าน</h1>
+        </div>
       </div>
-      <button class="btn btn--primary btn--lg" id="harvest-btn"><span class="ai-badge" style="color:#fff;-webkit-text-fill-color:#fff">✦</span> เริ่มดึงประกาศ</button>
+
+      <section class="kpis" id="admin-kpis" hidden></section>
+
+      <section class="card harvest" id="harvest" hidden>
+        <div class="harvest__head">
+          <div>
+            <h2>🚀 ดึงประกาศรับสมัครงานราชการทั่วประเทศ</h2>
+            <p class="muted small">กดปุ่มเดียว ระบบจะเข้าเว็บไซต์หน่วยงานรัฐทุกแห่งในแหล่งข้อมูล ให้ MiniMax คัดลิงก์ประกาศรับสมัคร แล้วอ่านและสรุปประกาศใหม่ให้อัตโนมัติ</p>
+          </div>
+          <button class="btn btn--primary btn--lg" id="harvest-btn"><span class="ai-badge" style="color:#fff;-webkit-text-fill-color:#fff">✦</span> เริ่มดึงประกาศ</button>
+        </div>
+        <div id="harvest-status"></div>
+      </section>
+
+      <section class="card" id="add-pane" hidden>
+        <h2>➕ เพิ่มประกาศจาก URL</h2>
+        <p class="muted small">วางลิงก์หน้าประกาศของหน่วยงาน หรือไฟล์ PDF ประกาศรับสมัคร ระบบจะดาวน์โหลดแล้วให้ AI สกัดข้อมูลทันที</p>
+        <form id="add-form" style="display:flex;gap:8px;flex-wrap:wrap">
+          <input class="input" name="url" type="url" required placeholder="https://..." style="flex:1;min-width:200px">
+          <button class="btn btn--primary" id="add-btn"><span class="ai-badge" style="color:#fff;-webkit-text-fill-color:#fff">✦</span> เพิ่มและให้ AI อ่าน</button>
+        </form>
+      </section>
+
+      <div id="tab-body"></div>
     </div>
-    <div id="harvest-status"></div>
-  </section>
-
-  <section class="card reveal">
-    <h2>➕ เพิ่มประกาศจาก URL</h2>
-    <p class="muted small">วางลิงก์หน้าประกาศของหน่วยงาน หรือไฟล์ PDF ประกาศรับสมัคร ระบบจะดาวน์โหลดแล้วให้ AI สกัดข้อมูลทันที</p>
-    <form id="add-form" style="display:flex;gap:8px;flex-wrap:wrap">
-      <input class="input" name="url" type="url" required placeholder="https://..." style="flex:1;min-width:220px">
-      <button class="btn btn--primary" id="add-btn"><span class="ai-badge" style="color:#fff;-webkit-text-fill-color:#fff">✦</span> เพิ่มและให้ AI อ่าน</button>
-    </form>
-  </section>
-
-  <div class="admin-tabs" role="tablist">
-    <button class="chip chip--btn" data-tab="needs_review" aria-pressed="true">รอตรวจ</button>
-    <button class="chip chip--btn" data-tab="pending">รอ AI</button>
-    <button class="chip chip--btn" data-tab="error">ผิดพลาด</button>
-    <button class="chip chip--btn" data-tab="published">เผยแพร่แล้ว</button>
-    <button class="chip chip--btn" data-tab="rejected">ปฏิเสธ</button>
-    <button class="chip chip--btn" data-tab="line">💬 แชท LINE <span class="tab-badge" id="line-badge" hidden></span></button>
-    <button class="chip chip--btn" data-tab="questions">ข้อสอบ</button>
-    <button class="chip chip--btn" data-tab="community">ชุมชน</button>
-    <button class="chip chip--btn" data-tab="news">📰 ข่าวสาร</button>
-    <button class="chip chip--btn" data-tab="legal">📚 คลังกฎหมาย</button>
-    <button class="chip chip--btn" data-tab="payments">การชำระเงิน</button>
-    <button class="chip chip--btn" data-tab="sources">แหล่งข้อมูล</button>
-    <button class="chip chip--btn" data-tab="system">ระบบ & AI</button>
-    <button class="chip chip--btn" data-tab="settings">🔑 ตั้งค่า API</button>
   </div>
-  <div id="tab-body"></div>
 
   <dialog class="modal" id="edit-modal">
     <form class="modal__body" id="edit-form" method="dialog"></form>

@@ -1,6 +1,8 @@
 import { $, $$, api, esc, getMe, getMeta, thDate, toast } from '../lib.js';
 import { renderLineInbox } from './admin-line.js';
 import { renderNewsAdmin } from './admin-news.js';
+import { MENU, POSTING_STATUSES, POSTING_STATUS_LABEL } from './admin-menu.js';
+import { mountShell } from './admin-shell.js';
 
 const me = await getMe();
 if (!me) {
@@ -22,8 +24,8 @@ const meta = await getMeta();
 const body = $('#tab-body');
 const modal = $('#edit-modal');
 const editForm = $('#edit-form');
-// admin.html#questions etc. opens that tab directly.
-let tab = ['questions', 'sources', 'settings', 'legal', 'payments', 'community', 'system', 'line', 'news'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'needs_review';
+// หน้าที่เปิดอยู่ ({ id, sub }) ตั้งโดย router ใน admin-shell.js จาก location.hash (เช่น #questions, #postings/error)
+let route = { id: 'home', sub: null };
 
 const STATUS_CHIP = { needs_review: 'warn', pending: 'info', error: 'danger', published: 'ok', rejected: 'muted' };
 
@@ -492,7 +494,7 @@ async function renderCommunity() {
 
 body.addEventListener('click', async (e) => {
   const btn = e.target.closest('button');
-  if (!btn || tab !== 'community') return;
+  if (!btn || route.id !== 'community') return;
   try {
     const story = btn.closest('[data-story]')?.dataset.story;
     if (btn.dataset.sstatus) {
@@ -537,26 +539,50 @@ async function renderPayments() {
   });
 }
 
+// หน้าแรก (ใบ 01): ตัวเลขภาพรวมเดิม + ทางลัดไปทุกหมวด ใบ 02 จะเปลี่ยนเป็นการ์ด "งานที่ต้องทำ"
+async function renderHome() {
+  await loadOverview();
+  if (route.id !== 'home') return; // เปิดเมนูอื่นไปแล้วระหว่างรอ: ไม่เขียนทับหน้านั้น
+  body.innerHTML = `<div class="admin-quick">${MENU.filter((g) => g.group !== 'ภาพรวม').map(({ group, items }) => `<section class="card admin-quick__group">
+      <h2>${esc(group)}</h2>
+      <ul>${items.map((it) => `<li><a href="#${it.id}"><span aria-hidden="true">${it.icon}</span> ${esc(it.label)}</a></li>`).join('')}</ul>
+    </section>`).join('')}</div>`;
+}
+
+const postingChips = (status) => `<div class="admin-substatus" role="group" aria-label="สถานะประกาศ">${POSTING_STATUSES.map((s) => `<button type="button" class="chip chip--btn" data-posting-status="${s}" aria-pressed="${s === status}">${POSTING_STATUS_LABEL[s]}</button>`).join('')}</div>`;
+
 async function render() {
-  $$('[data-tab]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
-  body.innerHTML = '<div class="skel"></div>';
+  // การ์ดดึงประกาศ ฟอร์มเพิ่มประกาศ และตัวเลขภาพรวม อยู่เฉพาะหน้าของตัวเอง
+  $('#harvest').hidden = route.id !== 'harvest';
+  $('#add-pane').hidden = route.id !== 'add';
+  $('#admin-kpis').hidden = route.id !== 'home';
+  body.innerHTML = ['harvest', 'add'].includes(route.id) ? '' : '<div class="skel"></div>';
   try {
-    if (tab === 'sources') await renderSources();
-    else if (tab === 'system') await renderSystem();
-    else if (tab === 'questions') await renderQuestions();
-    else if (tab === 'payments') await renderPayments();
-    else if (tab === 'community') await renderCommunity();
-    else if (tab === 'settings') await renderSettings();
-    else if (tab === 'legal') await renderLegal();
-    else if (tab === 'news') await renderNewsAdmin(body);
-    else if (tab === 'line') { await renderLineInbox(body, { isActive: () => tab === 'line', onCounts: lineBadge }); loadOverview().catch(() => {}); }
-    else { await renderPostings(tab); loadOverview(); }
+    if (route.id === 'home') await renderHome();
+    else if (route.id === 'postings') {
+      const r = route;
+      await renderPostings(r.sub);
+      if (route === r) body.insertAdjacentHTML('afterbegin', postingChips(r.sub)); // ยังอยู่หน้าเดิม
+      loadOverview().catch(() => {});
+    }
+    else if (route.id === 'harvest') await pollHarvest();
+    else if (route.id === 'add') { /* ฟอร์มอยู่ใน admin.html แล้ว */ }
+    else if (route.id === 'sources') await renderSources();
+    else if (route.id === 'system') await renderSystem();
+    else if (route.id === 'questions') await renderQuestions();
+    else if (route.id === 'payments') await renderPayments();
+    else if (route.id === 'community') await renderCommunity();
+    else if (route.id === 'settings') await renderSettings();
+    else if (route.id === 'legal') await renderLegal();
+    else if (route.id === 'news') await renderNewsAdmin(body);
+    else if (route.id === 'line') { await renderLineInbox(body, { isActive: () => route.id === 'line', onCounts: lineBadge }); loadOverview().catch(() => {}); }
   } catch (e) { body.innerHTML = `<div class="card">${esc(e.message)}</div>`; }
 }
 
 body.addEventListener('click', async (e) => {
   const t = e.target.closest('button');
   if (!t) return;
+  if (t.dataset.postingStatus) { location.hash = `#postings/${t.dataset.postingStatus}`; return; }
   try {
     if (t.dataset.edit) await openEditor(t.dataset.edit);
     if (t.dataset.reprocess) {
@@ -570,8 +596,6 @@ body.addEventListener('click', async (e) => {
   } catch (ex) { toast(ex.message, 'error'); t.disabled = false; }
 });
 
-$$('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; render(); }));
-
 $('#add-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const btn = $('#add-btn');
@@ -582,8 +606,7 @@ $('#add-form').addEventListener('submit', async (e) => {
     const r = await api('/admin/postings', { method: 'POST', body: { url: e.target.url.value } });
     toast(r.created ? `เพิ่มแล้ว: ${r.status}${r.error ? ` (${r.error})` : ''}` : 'มีประกาศนี้อยู่แล้ว');
     e.target.reset();
-    tab = r.status === 'published' ? 'published' : r.status;
-    render();
+    location.hash = `#postings/${POSTING_STATUSES.includes(r.status) ? r.status : 'needs_review'}`;
   } catch (ex) { toast(ex.message, 'error'); }
   btn.disabled = false;
   btn.innerHTML = label;
@@ -701,6 +724,6 @@ $('#harvest-btn').addEventListener('click', async () => {
   } catch (ex) { toast(ex.message, 'error'); }
 });
 
-render();
-pollHarvest();
-if (!['needs_review', 'pending', 'error', 'published', 'rejected', 'system', 'line'].includes(tab)) loadOverview().catch(() => {}); // LINE badge
+mountShell({ onNavigate: (r) => { route = r; return render(); } });
+pollHarvest(); // สถานะรอบดึงประกาศที่กำลังรัน (แจ้งเตือนเมื่อเสร็จแม้อยู่หน้าอื่น)
+if (!['home', 'postings', 'line'].includes(route.id)) loadOverview().catch(() => {}); // ตัวเลขแชต LINE ข้างเมนู

@@ -1,0 +1,139 @@
+// E2E: หน้า admin — เมนูซ้ายแบ่งหมวด, ลิ้นชักบนมือถือ, ลิงก์ของแต่ละเมนู (docs/changes/admin-dashboard-redesign)
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { startServer } from './_server.js';
+
+const ADMIN = 'admin-e2e@example.test';
+// หมวดและเมนูตามตาราง "โครงเมนู" ใน spec
+const MENU = [
+  ['ภาพรวม', [['home', 'งานที่ต้องทำ']]],
+  ['ประกาศงาน', [['postings', 'ตรวจประกาศ'], ['harvest', 'ดึงประกาศอัตโนมัติ'], ['add', 'เพิ่มจาก URL/PDF'], ['sources', 'แหล่งข้อมูล']]],
+  ['เนื้อหา', [['questions', 'ข้อสอบ'], ['news', 'ข่าวสาร'], ['legal', 'คลังกฎหมาย']]],
+  ['ผู้ใช้และบริการ', [['line', 'แชต LINE'], ['community', 'ชุมชนเรื่องเล่า'], ['payments', 'การชำระเงิน']]],
+  ['ระบบ', [['system', 'การใช้ AI และ Cron'], ['settings', 'ตั้งค่า API']]],
+];
+
+let srv; let browser; let cookie;
+const errors = [];
+before(async () => {
+  srv = await startServer({ ADMIN_EMAILS: ADMIN });
+  const r = await fetch(`${srv.base}/api/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' }, body: JSON.stringify({ email: ADMIN, password: 'test-pass-123', display_name: 'admin', accept_terms: true, consents: {} }) });
+  cookie = r.headers.get('set-cookie').split(';')[0];
+  browser = await chromium.launch();
+});
+after(async () => { await browser?.close(); srv?.stop(); });
+
+async function open(phone = false) {
+  const ctx = await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 900 } });
+  const [name, value] = [cookie.split('=')[0], cookie.split('=').slice(1).join('=')];
+  await ctx.addCookies([{ name, value, url: srv.base }]);
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => { if (!/Transition was aborted/.test(e.message)) errors.push(e.message); });
+  page.on('dialog', (d) => d.dismiss());
+  return page;
+}
+// รอให้หน้าของเมนูนั้นโหลดเสร็จ (shell บอกด้วย data-admin-ready)
+const ready = (page, id) => page.waitForFunction((x) => document.body.dataset.adminReady === x, id, { timeout: 15000 });
+const hash = (page) => page.evaluate(() => location.hash);
+const noHScroll = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+
+test('PC: เมนูซ้ายมี 5 หมวด 13 เมนู เปิดได้ทุกเมนู และเมนูที่เปิดอยู่มี aria-current', async () => {
+  const page = await open();
+  await page.goto(`${srv.base}/admin.html`);
+  await ready(page, 'home');
+  assert.equal(await hash(page), '#home');
+  const nav = page.locator('nav#admin-nav');
+  assert.ok(await nav.isVisible());
+  assert.deepEqual(await nav.locator('.admin-nav__group-title').allTextContents(), MENU.map(([g]) => g));
+  assert.equal(await page.locator('.admin-tabs').count(), 0, 'แถวปุ่ม 14 ปุ่มเดิมต้องหายไป');
+  for (const [, items] of MENU) {
+    for (const [id, label] of items) {
+      await nav.locator(`a[href="#${id}"]`).click();
+      await ready(page, id);
+      assert.match(await hash(page), new RegExp(`^#${id}(/|$)`));
+      assert.equal(await nav.locator('[aria-current="page"]').getAttribute('href'), `#${id}`);
+      assert.equal((await page.locator('#admin-title').textContent()).trim(), label);
+      assert.equal(await page.locator('#harvest').isVisible(), id === 'harvest', `การ์ดดึงประกาศ (${id})`);
+      assert.equal(await page.locator('#add-form').isVisible(), id === 'add', `ฟอร์มเพิ่มประกาศ (${id})`);
+    }
+  }
+  assert.equal(await nav.locator('a[href="#line"] #line-badge').count(), 1, 'ตัวเลขแชต LINE อยู่ข้างเมนู');
+  await page.context().close();
+});
+
+test('ตรวจประกาศ: ปุ่มสถานะ 5 แบบอยู่ในหน้า ค่าเริ่มต้นคือรอตรวจ และมีลิงก์ของตัวเอง', async () => {
+  const page = await open();
+  await page.goto(`${srv.base}/admin.html#postings`);
+  await ready(page, 'postings');
+  const chips = page.locator('[data-posting-status]');
+  assert.deepEqual(await chips.evaluateAll((els) => els.map((e) => e.dataset.postingStatus)), ['needs_review', 'pending', 'error', 'published', 'rejected']);
+  assert.equal(await page.locator('[data-posting-status][aria-pressed="true"]').getAttribute('data-posting-status'), 'needs_review');
+  await page.click('[data-posting-status="published"]');
+  await page.waitForFunction(() => location.hash === '#postings/published');
+  // ยังอยู่หน้า postings เหมือนเดิม จึงรอให้ปุ่มที่เลือกเปลี่ยนจริง (data-admin-ready ของรอบก่อนยังเป็น postings)
+  await page.waitForSelector('[data-posting-status="published"][aria-pressed="true"]');
+  assert.equal(await page.locator('[data-posting-status][aria-pressed="true"]').getAttribute('data-posting-status'), 'published');
+  await page.context().close();
+});
+
+test('ลิงก์เดิมยังพาไปหน้าเดิม และไม่มี hash ไปหน้าแรก', async () => {
+  const page = await open();
+  const cases = [['', '#home', 'home'], ['#settings', '#settings', 'settings'], ['#questions', '#questions', 'questions'], ['#line', '#line', 'line'],
+    ['#news', '#news', 'news'], ['#legal', '#legal', 'legal'], ['#payments', '#payments', 'payments'], ['#community', '#community', 'community'],
+    ['#sources', '#sources', 'sources'], ['#system', '#system', 'system'],
+    ['#needs_review', '#postings/needs_review', 'postings'], ['#pending', '#postings/pending', 'postings'], ['#error', '#postings/error', 'postings'],
+    ['#published', '#postings/published', 'postings'], ['#rejected', '#postings/rejected', 'postings'], ['#nonsense', '#home', 'home']];
+  for (const [from, to, id] of cases) {
+    await page.goto(`${srv.base}/about:blank`.replace('/about:blank', '/404.html'));
+    await page.goto(`${srv.base}/admin.html${from}`);
+    await ready(page, id);
+    assert.equal(await hash(page), to, from || '(ไม่มี hash)');
+  }
+  await page.context().close();
+});
+
+test('ปุ่มย้อนกลับและเดินหน้าของเบราว์เซอร์สลับเมนูได้ถูก', async () => {
+  const page = await open();
+  await page.goto(`${srv.base}/admin.html`);
+  await ready(page, 'home');
+  await page.click('nav#admin-nav a[href="#questions"]'); await ready(page, 'questions');
+  await page.click('nav#admin-nav a[href="#news"]'); await ready(page, 'news');
+  await page.goBack(); await ready(page, 'questions');
+  assert.equal(await hash(page), '#questions');
+  assert.equal(await page.locator('nav#admin-nav [aria-current="page"]').getAttribute('href'), '#questions');
+  await page.goBack(); await ready(page, 'home');
+  await page.goForward(); await ready(page, 'questions');
+  assert.equal((await page.locator('#admin-title').textContent()).trim(), 'ข้อสอบ');
+  await page.context().close();
+});
+
+test('มือถือ: ☰ เปิดลิ้นชัก ปิดได้ด้วยการกดเมนู Esc และพื้นหลัง และไม่เลื่อนแนวนอนที่ 390px', async () => {
+  const page = await open(true);
+  await page.goto(`${srv.base}/admin.html`);
+  await ready(page, 'home');
+  const nav = page.locator('nav#admin-nav');
+  const toggle = page.locator('#admin-menu-btn');
+  assert.equal(await nav.isVisible(), false, 'ลิ้นชักปิดอยู่ตอนเปิดหน้า');
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+  await toggle.click();
+  await nav.waitFor({ state: 'visible' });
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+  await nav.locator('a[href="#settings"]').click();
+  await ready(page, 'settings');
+  await nav.waitFor({ state: 'hidden' });
+  await toggle.click(); await nav.waitFor({ state: 'visible' });
+  await page.keyboard.press('Escape');
+  await nav.waitFor({ state: 'hidden' });
+  await toggle.click(); await nav.waitFor({ state: 'visible' });
+  await page.locator('#admin-backdrop').click({ position: { x: 370, y: 400 } });
+  await nav.waitFor({ state: 'hidden' });
+  for (const id of ['home', 'postings', 'harvest', 'add', 'questions', 'line', 'payments', 'settings']) {
+    await page.goto(`${srv.base}/admin.html#${id}`);
+    await ready(page, id);
+    assert.ok(await noHScroll(page), `เลื่อนแนวนอนที่ #${id}`);
+  }
+  await page.context().close();
+});
+
+test('ไม่มีข้อผิดพลาด JavaScript บนหน้า admin', () => assert.deepEqual(errors, []));

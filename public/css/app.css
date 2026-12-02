@@ -1139,3 +1139,45 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .news-body li + li { margin-top: 4px; }
 .news-note { padding: 12px 14px; border-radius: var(--radius-sm); background: var(--warn-bg); color: var(--text); border-left: 4px solid var(--warn); }
 .news-source { margin: 22px 0 10px; }
+
+/* ---------- หลังบ้าน: เมนูซ้ายแบ่งหมวด (docs/changes/admin-dashboard-redesign) ---------- */
+.admin.container { max-width: 1360px; }
+.admin-layout { display: grid; grid-template-columns: 252px minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 16px; }
+.admin-layout [hidden] { display: none !important; }
+.admin-main { min-width: 0; }
+.admin-top { display: flex; align-items: center; gap: 12px; margin: 4px 0 16px; }
+.admin-top h1 { font-size: 1.7rem; margin: 0; outline: none; }
+.admin-top__crumb { margin: 0; }
+.admin-menu-btn { display: none; font-size: 1.2rem; }
+.admin-nav { position: sticky; top: calc(var(--header-h) + 12px); max-height: calc(100dvh - var(--header-h) - 24px); overflow-y: auto; overscroll-behavior: contain; padding: 14px 10px; border-radius: 22px; background: var(--surface-strong); border: 1px solid var(--border); box-shadow: var(--shadow-sm); }
+.admin-nav__group + .admin-nav__group { margin-top: 14px; }
+.admin-nav__group-title { margin: 0 10px 6px; font-size: .74rem; font-weight: 700; letter-spacing: .04em; color: var(--muted); }
+.admin-nav ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.admin-nav__link { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 12px; color: var(--text-2); text-decoration: none; font-weight: 500; font-size: .95rem; }
+.admin-nav__link:hover { background: var(--surface); color: var(--text); text-decoration: none; }
+.admin-nav__link:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.admin-nav__link[aria-current="page"] { background: color-mix(in srgb, var(--brand) 12%, transparent); color: var(--brand); font-weight: 700; }
+.admin-nav__icon { width: 1.4em; text-align: center; flex-shrink: 0; }
+.admin-nav__label { flex: 1; min-width: 0; }
+.admin-nav .tab-badge { margin-left: auto; }
+.admin-backdrop { display: none; }
+.admin-substatus { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.admin-quick { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.admin-quick__group h2 { font-size: 1rem; margin: 0 0 8px; }
+.admin-quick__group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.admin-quick__group a { display: block; padding: 6px 4px; border-radius: 8px; text-decoration: none; }
+.admin-quick__group a:hover { background: var(--surface); text-decoration: none; }
+.admin-quick > .card { margin: 0; } /* ไม่ใช้ระยะ .card + .card ในกริด (การ์ดแรกเยื้อง) */
+.admin #admin-kpis { margin: 0 0 18px; }
+
+/* มือถือและแท็บเล็ต: เมนูเป็นลิ้นชักจากซ้าย เปิดด้วยปุ่ม ☰ */
+@media (max-width: 899px) {
+  .admin-layout { display: block; margin-top: 8px; }
+  .admin-menu-btn { display: inline-flex; }
+  .admin-top h1 { font-size: 1.35rem; }
+  .admin-nav { position: fixed; z-index: 95; background: var(--bg-elev); top: 0; bottom: 0; left: 0; width: min(300px, 84vw); max-height: none; border-radius: 0 22px 22px 0; padding-top: calc(16px + env(safe-area-inset-top)); transform: translateX(-105%); visibility: hidden; transition: transform .22s ease, visibility 0s linear .22s; }
+  .admin-drawer-open .admin-nav { transform: none; visibility: visible; transition: transform .22s ease; }
+  .admin-backdrop { display: block; position: fixed; inset: 0; z-index: 94; background: rgba(8, 12, 40, .45); }
+  .admin-drawer-open { overflow: hidden; }
+}
+@media (prefers-reduced-motion: reduce) { .admin-nav { transition: none !important; } }
