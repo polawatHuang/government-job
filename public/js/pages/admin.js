@@ -218,7 +218,7 @@ async function renderQuestions() {
           <div class="span-2"><button class="btn btn--primary btn--block" id="gen-btn">✦ สร้างข้อสอบ</button></div>
         </form>
       </section>
-      <section class="card">
+      <section class="card" id="q-add">
         <h2>เพิ่ม/นำเข้าข้อสอบเอง</h2>
         <p class="small muted">วาง JSON: <code>[{"stem","choices":[4 ข้อ],"answer_index":0-3,"explanation","difficulty":1-3}]</code> ข้อสอบจากแหล่งสาธารณะต้องระบุแหล่งที่มาและสิทธิ์</p>
         <p class="small muted">📅 <b>ข้อสอบตามปี</b>: ใส่ปีและรอบด้านล่าง แต่ละข้อใส่ <code>"category":"number-series"</code> และ <code>"exam_order":1</code> ได้ ต้องระบุแหล่งที่มาและสิทธิ์การใช้งานทุกครั้ง ผู้เรียนจะเลือกทำทั้งชุดได้ที่หน้าฝึกสอบเมื่อข้อสอบผ่านการอนุมัติ</p>

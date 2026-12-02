@@ -1218,3 +1218,28 @@ html, body { max-width: 100%; overflow-x: hidden; }
   .sys-status__value { grid-column: 1 / -1; grid-row: 2; }
 }
 @media (prefers-reduced-motion: reduce) { .todo-card { transition: none; } .todo-card:hover { transform: none; } }
+
+/* หลังบ้าน: ค้นหาเมนูและคำสั่ง (Ctrl+K) */
+.admin-nav__search { width: 100%; display: flex; align-items: center; gap: 8px; margin: 0 0 14px; padding: 9px 10px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font: inherit; font-size: .9rem; cursor: pointer; text-align: left; }
+.admin-nav__search:hover { border-color: var(--brand); color: var(--text); }
+.admin-nav__search span:nth-child(2) { flex: 1; }
+.admin-nav__search kbd, .cmdk kbd { font: inherit; font-size: .72rem; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--border-strong); color: var(--muted); }
+.admin-search-btn { display: none; margin-left: auto; }
+.cmdk { width: min(620px, calc(100% - 24px)); max-height: min(560px, 80dvh); margin: 10vh auto auto; padding: 0; border: 1px solid var(--border); border-radius: 20px; background: var(--bg-elev); color: var(--text); box-shadow: var(--shadow-lg); overflow: hidden; }
+.cmdk::backdrop { background: rgba(8, 12, 40, .45); }
+.cmdk__box { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; max-height: inherit; }
+.cmdk__input { margin: 12px; width: auto; font-size: 1.05rem; }
+.cmdk__list { list-style: none; margin: 0; padding: 0 8px 8px; overflow-y: auto; min-height: 0; }
+.cmdk__list [role="option"] { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; cursor: pointer; }
+.cmdk__list [aria-selected="true"] { background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--brand); }
+.cmdk__icon { width: 1.4em; text-align: center; }
+.cmdk__label { flex: 1; min-width: 0; font-weight: 500; }
+.cmdk__empty { margin: 4px 16px 16px; }
+.cmdk__hint { margin: 0; padding: 8px 16px; border-top: 1px solid var(--border); }
+/* เป้าหมายของคำสั่ง: เลื่อนไปแล้วไม่ถูกแถบเมนูด้านบนบัง */
+.admin-main [data-group], #qbank, #q-add, #grant-form, #add-pane { scroll-margin-top: calc(var(--header-h) + 16px); }
+@media (max-width: 899px) {
+  .admin-search-btn { display: inline-flex; }
+  .cmdk { margin-top: 12px; max-height: 85dvh; }
+  .cmdk__hint { display: none; }
+}

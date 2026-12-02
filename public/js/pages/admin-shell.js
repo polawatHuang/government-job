@@ -1,7 +1,7 @@
 // โครงหน้าหลังบ้าน: เมนูซ้ายแบ่งหมวด, ลิ้นชักบนมือถือ และ router ของ location.hash
 // เนื้อหาของแต่ละหน้า render ใน admin.js (ส่งเข้ามาทาง onNavigate)
 import { $ } from '../lib.js';
-import { MENU, PAGES, menuBadges, parseRoute } from './admin-menu.js';
+import { MENU, PAGES, menuBadges, parseRoute, searchCommands } from './admin-menu.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -61,7 +61,7 @@ export function mountShell({ onNavigate }) {
   const backdrop = $('#admin-backdrop');
   const title = $('#admin-title');
 
-  nav.innerHTML = MENU.map(({ group, items }) => `<div class="admin-nav__group">
+  nav.innerHTML = `<button class="admin-nav__search" id="admin-search-open" type="button" aria-haspopup="dialog"><span aria-hidden="true">🔍</span><span>ค้นหาเมนู…</span><kbd>${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd></button>` + MENU.map(({ group, items }) => `<div class="admin-nav__group">
       <p class="admin-nav__group-title">${esc(group)}</p>
       <ul>${items.map((it) => `<li><a class="admin-nav__link" href="#${it.id}"><span class="admin-nav__icon" aria-hidden="true">${it.icon}</span><span class="admin-nav__label">${esc(it.label)}</span><span class="nav-badge" data-badge="${it.id}"${it.id === 'line' ? ' id="line-badge"' : ''} hidden></span></a></li>`).join('')}</ul>
     </div>`).join('');
@@ -101,7 +101,87 @@ export function mountShell({ onNavigate }) {
       if (mine === seq) document.body.dataset.adminReady = route.id;
     }
     if (fromUser) { title.focus({ preventScroll: true }); window.scrollTo({ top: 0 }); }
+    if (mine === seq) runPending();
   }
   window.addEventListener('hashchange', () => go(true));
+  mountSearch();
   return go(false);
 }
+
+// ---------------- ค้นหาเมนูและคำสั่ง: Ctrl+K / ⌘K, ช่องค้นหาบนเมนู, ปุ่ม 🔍 (ใบ 04) ----------------
+// ทำในเบราว์เซอร์ทั้งหมด ไม่เรียก server และไม่ใช้ AI
+let pending = null; // คำสั่งที่รอหน้าโหลดเสร็จ { target, action }
+
+function runPending() {
+  if (!pending) return;
+  const { target, action } = pending;
+  pending = null;
+  const el = document.querySelector(target);
+  if (!el) return;
+  if (action === 'click') { el.click(); return; }
+  el.scrollIntoView({ block: 'start' });
+  if (action === 'focus') el.querySelector('input, select, textarea')?.focus({ preventScroll: true });
+}
+
+function mountSearch() {
+  const dlg = $('#admin-cmdk');
+  const input = $('#admin-cmdk-input');
+  const list = $('#admin-cmdk-list');
+  const empty = dlg.querySelector('.cmdk__empty');
+  let results = [];
+  let active = 0;
+  let returnFocus = null;
+  let navigating = false;
+
+  const paint = () => {
+    list.innerHTML = results.map((it, i) => `<li role="option" id="cmdk-opt-${i}" data-i="${i}" aria-selected="${i === active}">
+        <span class="cmdk__icon" aria-hidden="true">${it.icon || ''}</span><span class="cmdk__label">${esc(it.label)}</span><span class="cmdk__group small muted">${esc(it.group)}</span></li>`).join('');
+    empty.hidden = results.length > 0;
+    if (results.length) input.setAttribute('aria-activedescendant', `cmdk-opt-${active}`); else input.removeAttribute('aria-activedescendant');
+    list.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+  };
+  const search = () => { results = searchCommands(input.value); active = 0; paint(); };
+  const open = () => {
+    if (dlg.open) { input.focus(); return; }
+    returnFocus = document.activeElement;
+    navigating = false;
+    input.value = '';
+    search();
+    dlg.showModal();
+    input.focus();
+  };
+  const choose = (it) => {
+    if (!it) return;
+    navigating = true;
+    dlg.close();
+    if (it.target) pending = { target: it.target, action: it.action };
+    const current = parseRoute(location.hash);
+    // หน้าเดียวกับที่เปิดอยู่: hashchange จะไม่เกิด จึงทำคำสั่งทันที
+    if (parseRoute(it.href).id === current.id && (it.target || it.href === current.hash)) runPending();
+    else location.hash = it.href;
+  };
+
+  input.addEventListener('input', search);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!results.length) return;
+      active = (active + (e.key === 'ArrowDown' ? 1 : -1) + results.length) % results.length;
+      paint();
+    } else if (e.key === 'Enter') { e.preventDefault(); choose(results[active]); }
+    else if (e.key === 'Escape') { e.preventDefault(); dlg.close(); } // ปิดทันทีด้วย Esc ครั้งเดียว
+  });
+  list.addEventListener('click', (e) => { const li = e.target.closest('[data-i]'); if (li) choose(results[Number(li.dataset.i)]); });
+  list.addEventListener('mousemove', (e) => {
+    const li = e.target.closest('[data-i]');
+    if (li && Number(li.dataset.i) !== active) { active = Number(li.dataset.i); paint(); }
+  });
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }); // กดพื้นหลังปิด
+  dlg.addEventListener('close', () => { if (!navigating && returnFocus?.isConnected) returnFocus.focus(); });
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); open(); }
+  });
+  $('#admin-search-open').addEventListener('click', open);
+  $('#admin-search-btn').addEventListener('click', open);
+}
+

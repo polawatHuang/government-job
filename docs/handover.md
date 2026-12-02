@@ -10,7 +10,9 @@
   - คลังข้อสอบรายหมวด 18 หมวด
   - สรุปเนื้อหา 12 บท
   - ทั้งหมดแต่งใหม่ ไม่ใช่ข้อสอบจริง
-- งานที่ทำตามขั้นตอน docs/changes: [project-template-workflow](changes/project-template-workflow/FLOW.md) (เสร็จแล้ว)
+- งานที่ทำตามขั้นตอน docs/changes (เสร็จแล้วทั้งคู่):
+  - [project-template-workflow](changes/project-template-workflow/FLOW.md)
+  - [admin-dashboard-redesign](changes/admin-dashboard-redesign/FLOW.md) จัดหน้า admin ใหม่: เมนูซ้าย, งานที่ต้องทำ, ตัวเลขงานค้าง, Ctrl+K
 
 ## เริ่มบนเครื่องเปล่า
 ```

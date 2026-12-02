@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/app.css?v=22">
+<link rel="stylesheet" href="/css/app.css?v=23">
 </head>
 <body data-page="admin">
 <div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -30,6 +30,7 @@
           <p class="admin-top__crumb small muted">ระบบหลังบ้าน</p>
           <h1 id="admin-title" tabindex="-1">ระบบหลังบ้าน</h1>
         </div>
+        <button class="btn btn--ghost btn--icon admin-search-btn" id="admin-search-btn" type="button" aria-label="ค้นหาเมนูและคำสั่ง" aria-haspopup="dialog">🔍</button>
       </div>
 
       <section class="card harvest" id="harvest" hidden>
@@ -55,6 +56,15 @@
       <div id="tab-body"></div>
     </div>
   </div>
+
+  <dialog class="cmdk" id="admin-cmdk" aria-label="ค้นหาเมนูและคำสั่ง">
+    <div class="cmdk__box">
+      <input class="input cmdk__input" id="admin-cmdk-input" type="text" role="combobox" aria-expanded="true" aria-controls="admin-cmdk-list" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="พิมพ์ชื่อเมนูหรือคำสั่ง เช่น ข่าว, slip, เปิด Pro">
+      <ul class="cmdk__list" id="admin-cmdk-list" role="listbox" aria-label="ผลการค้นหา"></ul>
+      <p class="cmdk__empty muted" hidden>ไม่พบเมนูหรือคำสั่ง</p>
+      <p class="cmdk__hint small muted" aria-hidden="true">↑↓ เลือก · Enter ไป · Esc ปิด</p>
+    </div>
+  </dialog>
 
   <dialog class="modal" id="edit-modal">
     <form class="modal__body" id="edit-form" method="dialog"></form>

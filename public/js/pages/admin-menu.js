@@ -79,3 +79,45 @@ menuBadges.summaryTone = (badges) => {
   const tones = Object.values(badges).map((b) => b.tone);
   return tones.includes('danger') ? 'danger' : tones.length ? 'warn' : null;
 };
+
+// ---------------- ค้นหาเมนูและคำสั่ง (ใบ 04) ----------------
+// คำสั่ง = ทางลัดไปส่วนหนึ่งในหน้า: href ของหน้า + target (selector ที่จะเลื่อนไปถึง) + action
+//   scroll = เลื่อนไปถึง, focus = เลื่อนแล้วเอาเคอร์เซอร์ไปที่ช่องแรก, click = กดปุ่มนั้น
+export const COMMANDS = [
+  { id: 'cmd-news-new', label: 'เขียนข่าวใหม่', icon: '✍️', href: '#news', target: '[data-news-new]', action: 'click', keywords: 'ข่าว เพิ่มข่าว โพสต์ write news post' },
+  { id: 'cmd-settings-line', label: 'ตั้งค่า LINE OA', icon: '💚', href: '#settings', target: '[data-group="line_oa"]', action: 'scroll', keywords: 'line แชท chat token secret webhook messaging' },
+  { id: 'cmd-settings-line-login', label: 'ตั้งค่า LINE Login', icon: '🔐', href: '#settings', target: '[data-group="line_login"]', action: 'scroll', keywords: 'line login เข้าสู่ระบบ' },
+  { id: 'cmd-settings-billing', label: 'ตั้งค่าชำระเงิน / Slip2Go', icon: '🧾', href: '#settings', target: '[data-group="slip2go"]', action: 'scroll', keywords: 'ชำระเงิน พร้อมเพย์ promptpay slip สลิป billing payment' },
+  { id: 'cmd-settings-ai', label: 'ตั้งค่า AI (MiniMax)', icon: '✦', href: '#settings', target: '[data-group="minimax"]', action: 'scroll', keywords: 'minimax ai key token งบ' },
+  { id: 'cmd-settings-email', label: 'ตั้งค่าอีเมล (SMTP)', icon: '📧', href: '#settings', target: '[data-group="email"]', action: 'scroll', keywords: 'อีเมล email smtp mail' },
+  { id: 'cmd-grant-pro', label: 'เปิด Pro ให้ผู้ใช้', icon: '⭐', href: '#payments', target: '#grant-form', action: 'focus', keywords: 'pro สมาชิก แพ็กเกจ grant subscription' },
+  { id: 'cmd-add-posting', label: 'เพิ่มประกาศจาก URL/PDF', icon: '➕', href: '#add', target: '#add-form', action: 'focus', keywords: 'เพิ่ม ประกาศ ลิงก์ url pdf add' },
+  { id: 'cmd-question-add', label: 'เพิ่มข้อสอบเอง / นำเข้า', icon: '➕', href: '#questions', target: '#q-add', action: 'scroll', keywords: 'ข้อสอบ นำเข้า import add question' },
+  { id: 'cmd-qbank', label: 'สร้างข้อสอบด้วย AI', icon: '🧠', href: '#questions', target: '#qbank', action: 'scroll', keywords: 'ข้อสอบ คลัง ai generate qbank' },
+];
+
+/** ตัวพิมพ์เล็ก ตัดวรรณยุกต์และเครื่องหมายกำกับเสียงไทย (่ ้ ๊ ๋ ็ ์ ๎) ยุบช่องว่าง: พิมพ์ไม่ใส่วรรณยุกต์ก็หาเจอ */
+export const normalizeSearch = (s) => String(s || '').toLowerCase().replace(/[็-์๎]/g, '').replace(/\s+/g, ' ').trim();
+
+const SEARCH_ITEMS = [
+  ...MENU.flatMap(({ group, items }) => items.map((it) => ({ ...it, group, href: `#${it.id}`, kind: 'menu' }))),
+  ...COMMANDS.map((c) => ({ ...c, group: 'คำสั่ง', kind: 'command' })),
+];
+
+/**
+ * ค้นหาเมนูและคำสั่ง: ทุกคำที่พิมพ์ (คั่นด้วยช่องว่าง) ต้องอยู่ในชื่อ คำค้น หรือชื่อหมวด
+ * เรียงจาก ชื่อขึ้นต้นด้วยคำค้น > ชื่อมีคำค้น > ทุกคำอยู่ในชื่อ > เจอในคำค้นอื่น แล้วตามลำดับเมนูเดิม
+ * ไม่พิมพ์อะไร = เมนูทั้งหมดตามลำดับ ตามด้วยคำสั่ง
+ */
+export function searchCommands(query) {
+  const q = normalizeSearch(query);
+  if (!q) return SEARCH_ITEMS;
+  const tokens = q.split(' ');
+  return SEARCH_ITEMS.map((it, order) => {
+    const label = normalizeSearch(it.label);
+    const hay = `${label} ${normalizeSearch(it.keywords)} ${normalizeSearch(it.group)}`;
+    if (!tokens.every((t) => hay.includes(t))) return null;
+    const score = label.startsWith(q) ? 0 : label.includes(q) ? 1 : tokens.every((t) => label.includes(t)) ? 2 : 3;
+    return { it, score, order };
+  }).filter(Boolean).sort((a, b) => a.score - b.score || a.order - b.order).map((x) => x.it);
+}

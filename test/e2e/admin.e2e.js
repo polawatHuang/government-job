@@ -295,4 +295,112 @@ test('มือถือ: ปุ่ม ☰ มีจุดบอกว่าใ�
   await page.context().close();
 });
 
+// ---------------- ใบ 04: ค้นหาเมนูและคำสั่งด้วย Ctrl+K ----------------
+const palette = (page) => page.locator('#admin-cmdk');
+const isOpen = (page) => palette(page).evaluate((d) => d.open);
+const options = (page) => page.locator('#admin-cmdk [role="option"]');
+const inView = (page, sel) => page.locator(sel).first().evaluate((el) => { const r = el.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; });
+
+test('Ctrl+K เปิดกล่องค้นหา พิมพ์ "ข่าว" แล้ว Enter ไปหน้าข่าวสาร โดยไม่เรียก server', async () => {
+  const page = await open();
+  await page.goto(`${srv.base}/admin.html#home`);
+  await ready(page, 'home');
+  await page.keyboard.press('Control+k');
+  assert.equal(await isOpen(page), true);
+  assert.equal(await palette(page).getAttribute('aria-label'), 'ค้นหาเมนูและคำสั่ง');
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'admin-cmdk-input', 'เคอร์เซอร์อยู่ที่ช่องพิมพ์');
+  const calls = []; page.on('request', (r) => { if (r.url().includes('/api/')) calls.push(r.url()); });
+  await page.keyboard.type('ข่าว');
+  assert.equal((await options(page).first().textContent()).includes('ข่าวสาร'), true);
+  assert.deepEqual(calls, [], 'พิมพ์ค้นหาไม่เรียก server');
+  await page.keyboard.press('Enter');
+  await ready(page, 'news');
+  assert.equal(await hash(page), '#news');
+  assert.equal(await isOpen(page), false);
+  await page.context().close();
+});
+
+test('ลูกศรขึ้นลงเลือกรายการ และพิมพ์ "slip" แล้วไปถึงกลุ่มตั้งค่าชำระเงิน', async () => {
+  const page = await open();
+  await page.goto(`${srv.base}/admin.html#home`);
+  await ready(page, 'home');
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type('slip');
+  const labels = await options(page).allTextContents();
+  assert.ok(labels.some((t) => t.includes('Slip2Go')), labels.join(' | '));
+  assert.ok(labels.some((t) => t.includes('การชำระเงิน')), labels.join(' | '));
+  assert.equal(await options(page).first().getAttribute('aria-selected'), 'true');
+  const idx = labels.findIndex((t) => t.includes('Slip2Go'));
+  for (let i = 0; i < idx; i++) await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowUp');
+  assert.equal(await options(page).nth(idx).getAttribute('aria-selected'), 'true');
+  await page.keyboard.press('Enter');
+  await ready(page, 'settings');
+  await page.waitForFunction(() => { const r = document.querySelector('[data-group="slip2go"]')?.getBoundingClientRect(); return r && r.top >= 0 && r.top < innerHeight; });
+  await page.context().close();
+});
+
+test('คำสั่งพาไปถึงส่วนที่ต้องการ: เขียนข่าวใหม่ เปิด Pro เพิ่มประกาศ สร้างข้อสอบด้วย AI', async () => {
+  const page = await open();
+  await page.goto(`${srv.base}/admin.html#home`);
+  await ready(page, 'home');
+  const run = async (q) => { await page.keyboard.press('Control+k'); await page.keyboard.type(q); await page.keyboard.press('Enter'); };
+  await run('เขียนข่าว');
+  await ready(page, 'news');
+  await page.locator('#news-editor').waitFor({ state: 'visible' });
+  await run('เปิด Pro');
+  await ready(page, 'payments');
+  await page.waitForFunction(() => document.activeElement?.closest('#grant-form'));
+  await run('เพิ่มประกาศจาก URL');
+  await ready(page, 'add');
+  await page.waitForFunction(() => document.activeElement?.name === 'url');
+  await run('สร้างข้อสอบด้วย AI');
+  await ready(page, 'questions');
+  await page.waitForFunction(() => { const r = document.querySelector('#qbank')?.getBoundingClientRect(); return r && r.top >= 0 && r.top < innerHeight; });
+  await run('เพิ่มข้อสอบ');
+  await page.waitForFunction(() => { const r = document.querySelector('#q-add')?.getBoundingClientRect(); return r && r.top >= 0 && r.top < innerHeight; });
+  await page.context().close();
+});
+
+test('ไม่พบ: บอกว่าไม่พบ และ Esc ปิดแล้วเคอร์เซอร์กลับที่เดิม', async () => {
+  const page = await open();
+  await page.goto(`${srv.base}/admin.html#home`);
+  await ready(page, 'home');
+  await page.locator('nav#admin-nav a[href="#news"]').focus();
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type('zzzzzz');
+  assert.equal(await options(page).count(), 0);
+  assert.match(await palette(page).textContent(), /ไม่พบเมนูหรือคำสั่ง/);
+  await page.keyboard.press('Escape');
+  assert.equal(await isOpen(page), false);
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('href')), '#news');
+  assert.equal(await hash(page), '#home');
+  await page.context().close();
+});
+
+test('เปิดค้นหาได้จากช่องค้นหาบนเมนูซ้าย (PC) และปุ่ม 🔍 (มือถือ) และกดรายการด้วยเมาส์ได้', async () => {
+  const pc = await open();
+  await pc.goto(`${srv.base}/admin.html#home`);
+  await ready(pc, 'home');
+  await pc.locator('#admin-search-open').click();
+  assert.equal(await isOpen(pc), true);
+  await pc.keyboard.type('คลังกฎหมาย');
+  await options(pc).first().click();
+  await ready(pc, 'legal');
+  await pc.context().close();
+
+  const phone = await open(true);
+  await phone.goto(`${srv.base}/admin.html#home`);
+  await ready(phone, 'home');
+  const btn = phone.locator('#admin-search-btn');
+  assert.ok(await btn.isVisible());
+  await btn.click();
+  assert.equal(await isOpen(phone), true);
+  await phone.keyboard.type('แชต');
+  await phone.keyboard.press('Enter');
+  await ready(phone, 'line');
+  assert.ok(await noHScroll(phone));
+  await phone.context().close();
+});
+
 test('ไม่มีข้อผิดพลาด JavaScript บนหน้า admin', () => assert.deepEqual(errors, []));

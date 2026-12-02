@@ -89,7 +89,12 @@
   - แดง = มีคนรอหรือมีข้อผิดพลาด, ส้ม = รอดำเนินการ
   - อัปเดตเองทุก 60 วินาทีเฉพาะตอนเปิดแท็บอยู่
   - บนมือถือปุ่ม ☰ มีจุดบอกว่ามีงานค้าง
-- แผนต่อไป: ค้นหาคำสั่งด้วย Ctrl+K ดู [docs/changes/admin-dashboard-redesign](docs/changes/admin-dashboard-redesign/FLOW.md)
+- **ค้นหาเมนูและคำสั่ง**:
+  - เปิดได้จาก Ctrl+K (Mac: ⌘K), ช่องค้นหาบนเมนูซ้าย หรือปุ่ม 🔍 บนมือถือ
+  - พิมพ์ได้ทั้งไทยและอังกฤษ ไม่ต้องใส่วรรณยุกต์ เช่น "ข่าว", "slip", "เปิด Pro", "ตั้งค่า line"
+  - ใช้ลูกศรขึ้น/ลงเลือก Enter ไป และ Esc ปิด
+  - ค้นในเบราว์เซอร์ ไม่เรียก server
+- ที่มาของการออกแบบ: [docs/changes/admin-dashboard-redesign](docs/changes/admin-dashboard-redesign/spec.md)
 
 ## หน้าตั้งค่า API (Admin → 🔑 ตั้งค่า API)
 - ใส่ key ทุกบริการได้ในหน้าเดียว: MiniMax, Slip2Go, พร้อมเพย์/ราคาแพ็กเกจ, SMTP, Web Push (กดสร้างคีย์ได้), LINE OA, LINE Login, scraper/geocoder
