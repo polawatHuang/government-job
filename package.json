@@ -21,7 +21,12 @@
     "admin:password": "node scripts/admin-password.js",
     "seed:questions": "node scripts/import-questions.js",
     "seed:postings": "node scripts/import-postings.js",
-    "seed:papers": "node scripts/import-past-papers.js"
+    "seed:papers": "node scripts/import-past-papers.js",
+    "test:e2e": "node --test --test-concurrency=1 test/e2e/*.e2e.js",
+    "check": "node scripts/check-rules.js",
+    "tickets:flow": "node scripts/tickets-flow.js",
+    "db:migrate": "node db/migrate.js",
+    "db:seed": "node db/seed.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -41,6 +46,7 @@
   },
   "devDependencies": {
     "better-sqlite3": "^13.2.0",
-    "mysql-memory-server": "^1.18.0"
+    "mysql-memory-server": "^1.18.0",
+    "playwright": "1.63.0"
   }
 }

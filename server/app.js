@@ -5,6 +5,7 @@ import path from 'node:path';
 import { config } from './config.js';
 import { loadUser } from './middleware/auth.js';
 import { csrfGuard, errorHandler } from './middleware/http.js';
+import { idempotency } from './middleware/idempotency.js';
 import authRoutes, { lineCallback, lineStart } from './routes/auth.js';
 import meRoutes from './routes/me.js';
 import jobRoutes, { getPublishedPosting } from './routes/jobs.js';
@@ -57,7 +58,7 @@ export function createApp() {
   app.post('/webhooks/line', express.raw({ type: '*/*', limit: '1mb' }), lineWebhook);
 
   const api = express.Router();
-  api.use(loadUser, csrfGuard);
+  api.use(loadUser, csrfGuard, idempotency);
   api.use('/auth', authRoutes);
   api.use('/me', meRoutes);
   api.use('/jobs', jobRoutes);

@@ -154,6 +154,23 @@ npm run dev               # http://localhost:3000
 | `npm run vapid` | สร้างคีย์ Web Push |
 | `npm test` | unit + integration tests (ใช้ SQLite ชั่วคราว, จำลอง MiniMax, Slip2Go, LINE) |
 | `npm run test:mysql` | รัน integration tests บน MySQL 8 จริงแบบชั่วคราว (ครั้งแรกจะดาวน์โหลด MySQL ~250 MB) |
+| `npm run test:e2e` | E2E: เปิดระบบจริงบนฐานข้อมูลชั่วคราวแล้วคลิกเหมือนผู้ใช้ด้วย Playwright (Chromium) |
+| `npm run check` | กฎของโปรเจกต์ที่ตรวจด้วยโปรแกรม (migration, เวอร์ชัน CSS/JS, ไฟล์ความลับ, ticket) |
+| `npm run tickets:flow` | สร้าง `FLOW.md` ของแต่ละเรื่องใน `docs/changes/` และบอกว่า ticket ใบไหนเริ่มได้ |
+
+## ทำงานร่วมกับ AI (แนวทาง project-template)
+- **[AGENTS.md](AGENTS.md)** กฎของโปรเจกต์ที่ AI อ่านทุกครั้ง (`CLAUDE.md` นำเข้าไฟล์นี้) พร้อม [requirements](docs/requirements.md), [คำศัพท์](docs/GLOSSARY.md) และ [เอกสารส่งมอบงาน](docs/handover.md)
+- **skill** ใน `.claude/skills/` เรียกใน Claude Code ด้วย `/`:
+  - งานใหญ่: `/grilling` → `/to-spec` → `/to-tickets` → `/implement`
+  - งานเล็ก: `/tdd`
+  - บั๊ก: `/diagnosing-bugs`
+  - คำแนะนำเรื่องโครงสร้าง: `/codebase-design`
+- แต่ละเรื่องเก็บใน `docs/changes/<เรื่อง>/` (spec, ticket, FLOW.md) ดูรูปแบบที่ [docs/changes/README.md](docs/changes/README.md)
+- **CI** (`.github/workflows/ci.yml`) รันกฎ + เทสต์บน SQLite, ทุกเทสต์บน MariaDB 10.11 และ E2E ทุกครั้งที่ push หรือเปิด PR
+- **กันบันทึกซ้ำ**:
+  - `api()` ใน `public/js/lib.js` แนบ `Idempotency-Key` ให้ทุกคำขอที่เปลี่ยนข้อมูล
+  - server (`server/middleware/idempotency.js`, migration 020) ทำจริงครั้งเดียวและเก็บผลไว้ 24 ชั่วโมง
+  - กดปุ่มซ้ำหรือเน็ตหลุดแล้วลองใหม่ จึงไม่สร้างข้อมูลซ้ำ
 
 ## โครงสร้าง
 
@@ -163,7 +180,9 @@ server/          Express API (routes, services, ai, views)
 server/ai/       MiniMax client (ตัวเดียวทั้งระบบ) + prompt templates
 jobs/            สคริปต์ cron (รันจบในตัว มี lock กันรันซ้อน)
 db/              migrations + seeds
-docs/            MASTER_PROMPT.md, DEPLOY.md
+docs/            requirements, GLOSSARY, handover, changes/ (spec + ticket), MASTER_PROMPT.md, DEPLOY.md
+test/e2e/        E2E ด้วย Playwright
+.claude/skills/  skill ของโปรเจกต์ (/grilling /to-spec /to-tickets /implement /tdd /diagnosing-bugs /codebase-design)
 ```
 
 ## เรื่องที่ควรรู้

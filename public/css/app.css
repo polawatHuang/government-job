@@ -511,6 +511,8 @@ body.no-tabbar .toasts { bottom: 24px; }
 .exam-nav { position: sticky; bottom: 0; z-index: 30; display: flex; gap: 8px; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg) 30%); }
 .exam-nav .btn { flex: 1; }
 .qgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 6px; }
+/* ข้อสอบ 100 ข้อ: แผงรายการข้ออยู่ในแถบบนที่ติดหน้าจอ จึงต้องเลื่อนในตัวเอง ไม่อย่างนั้นข้อท้ายๆ ล้นจอมือถือและกดไม่ได้ */
+#grid-panel { max-height: min(55vh, 420px); overflow-y: auto; overscroll-behavior: contain; padding-top: 12px; }
 .qgrid button { aspect-ratio: 1; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--bg-elev); font-weight: 600; cursor: pointer; position: relative; }
 .qgrid button.is-answered { background: var(--grad); color: #fff; border-color: transparent; }
 .qgrid button.is-current { outline: 3px solid var(--brand); outline-offset: 1px; }

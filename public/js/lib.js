@@ -12,22 +12,47 @@ export class ApiError extends Error {
   }
 }
 
-export async function api(path, { method = 'GET', body, query } = {}) {
+// กันบันทึกซ้ำ: คำขอที่เปลี่ยนข้อมูลแนบ Idempotency-Key ให้เซิร์ฟเวอร์ทำจริงครั้งเดียว
+// - กดซ้ำระหว่างคำขอเดิมยังไม่เสร็จ (method + path + body เดียวกัน) ได้ผลของคำขอเดิม ไม่ส่งใหม่
+// - เน็ตหลุดหรือเซิร์ฟเวอร์ตอบ 502/503/504 ลองซ้ำ 1 ครั้งด้วย key เดิม เซิร์ฟเวอร์จะตอบผลเดิมถ้าทำไปแล้ว
+const inflight = new Map();
+const newKey = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export async function api(path, { method = 'GET', body, query, idempotent = true } = {}) {
   let url = `/api${path}`;
   if (query) {
     const qs = new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined && v !== null && v !== ''));
     if ([...qs].length) url += `?${qs}`;
   }
-  const res = await fetch(url, {
-    method,
-    headers: { 'X-Requested-With': 'fetch', ...(body ? { 'Content-Type': 'application/json' } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-    credentials: 'same-origin',
-  });
-  let json = null;
-  try { json = await res.json(); } catch { /* non-JSON */ }
-  if (!res.ok || !json?.ok) throw new ApiError(res.status, json?.error);
-  return json.data;
+  const payload = body ? JSON.stringify(body) : undefined;
+  const writes = idempotent && method !== 'GET' && method !== 'HEAD';
+  const sig = writes ? `${method} ${url} ${payload || ''}` : null;
+  if (sig && inflight.has(sig)) return inflight.get(sig);
+  const key = writes ? newKey() : null;
+  const send = async (attempt) => {
+    let res;
+    try {
+      res = await fetch(url, {
+        method,
+        headers: { 'X-Requested-With': 'fetch', ...(body ? { 'Content-Type': 'application/json' } : {}), ...(key ? { 'Idempotency-Key': key } : {}) },
+        body: payload,
+        credentials: 'same-origin',
+      });
+    } catch {
+      if (key && attempt === 0) { await sleep(800); return send(1); }
+      throw new ApiError(0);
+    }
+    if (key && attempt === 0 && [502, 503, 504].includes(res.status)) { await sleep(800); return send(1); }
+    let json = null;
+    try { json = await res.json(); } catch { /* non-JSON */ }
+    if (!res.ok || !json?.ok) throw new ApiError(res.status, json?.error);
+    return json.data;
+  };
+  if (!sig) return send(0);
+  const p = send(0).finally(() => inflight.delete(sig));
+  inflight.set(sig, p);
+  return p;
 }
 
 let mePromise;

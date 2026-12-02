@@ -67,14 +67,17 @@ test('dashboard aggregates', async () => {
 });
 
 test('without the ngram index (as on MariaDB), Thai search falls back to LIKE', { skip: !isMysql }, async () => {
-  await db.raw('ALTER TABLE job_postings DROP INDEX ft_job_search');
+  // MySQL 8 has the index (drop it to simulate MariaDB); MariaDB never had it (no ngram parser).
+  const [idx] = await db.raw("SHOW INDEX FROM job_postings WHERE Key_name = 'ft_job_search'");
+  const had = idx.length > 0;
+  if (had) await db.raw('ALTER TABLE job_postings DROP INDEX ft_job_search');
   resetSearchCache();
   try {
     const r = await searchJobs({ q: 'คอมพิวเตอร์', status: 'all' });
     assert.equal(r.total, 1);
     assert.equal((await searchJobs({ q: 'สาธารณสุข', status: 'all' })).total, 2);
   } finally {
-    await db.raw('ALTER TABLE job_postings ADD FULLTEXT ft_job_search (title, agency, ministry, position, location_text) WITH PARSER ngram');
+    if (had) await db.raw('ALTER TABLE job_postings ADD FULLTEXT ft_job_search (title, agency, ministry, position, location_text) WITH PARSER ngram');
     resetSearchCache();
   }
 });

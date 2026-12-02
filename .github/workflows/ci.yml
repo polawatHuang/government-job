@@ -1,0 +1,76 @@
+# ตรวจทุก push และ pull request: กฎของโปรเจกต์ + unit/integration (SQLite) + integration บน MariaDB + E2E บน Chromium
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: กฎ + เทสต์ (SQLite)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: กฎของโปรเจกต์
+        run: npm run check
+      - name: unit + integration
+        run: npm test
+
+  mariadb:
+    name: integration (MariaDB 10.11 แบบเดียวกับ hosting)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: ci-root
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: ทุกไฟล์เทสต์บน MariaDB
+        run: node --test --test-concurrency=1 test/*.test.js
+        env:
+          TEST_DB: mysql
+          TEST_MYSQL_HOST: 127.0.0.1
+          TEST_MYSQL_PORT: '3306'
+          TEST_MYSQL_USER: root
+          TEST_MYSQL_PASSWORD: ci-root
+
+  e2e:
+    name: E2E (Playwright + Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: ติดตั้ง Chromium ของ Playwright
+        run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
