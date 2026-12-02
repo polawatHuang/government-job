@@ -39,15 +39,26 @@ function lineBadge(counts) {
   b.classList.toggle('tab-badge--warn', Boolean(counts.handoff));
 }
 
+// การ์ด "งานที่ต้องทำ" บนหน้าแรก: ตัวเลขจาก /admin/overview → todo (นิยามใน docs/changes/admin-dashboard-redesign/spec.md)
+// tone: danger = มีคนรอหรือมีข้อผิดพลาด, warn = รอดำเนินการ
+const TODO_CARDS = [
+  { key: 'postings_review', label: 'ประกาศรอตรวจ', icon: '🕵️', href: '#postings/needs_review', tone: 'warn' },
+  { key: 'postings_error', label: 'ประกาศที่ AI อ่านไม่สำเร็จ', icon: '⚠️', href: '#postings/error', tone: 'danger' },
+  { key: 'line_handoff', label: 'แชต LINE รอเจ้าหน้าที่', icon: '🙋', href: '#line', tone: 'danger' },
+  { key: 'line_unread', label: 'แชต LINE ยังไม่อ่าน', icon: '💬', href: '#line', tone: 'warn' },
+  { key: 'payments_failed', label: 'สลิปตรวจไม่ผ่าน', icon: '🧾', href: '#payments', tone: 'warn', hint: 'ผู้ใช้อาจโอนแล้ว ตรวจและเปิด Pro ให้เอง' },
+  { key: 'stories_pending', label: 'เรื่องเล่ารอตรวจ', icon: '📝', href: '#community', tone: 'warn' },
+  { key: 'stories_verify', label: 'หลักฐานสอบติดรอตรวจ', icon: '🏅', href: '#community', tone: 'warn' },
+  { key: 'comments_pending', label: 'คอมเมนต์รอตรวจ', icon: '🗨️', href: '#community', tone: 'warn' },
+  { key: 'reports_open', label: 'รายงานจากผู้ใช้', icon: '🚩', href: '#community', tone: 'danger' },
+  { key: 'questions_review', label: 'ข้อสอบรอตรวจ', icon: '📚', href: '#questions', tone: 'warn' },
+];
+
+let overview = null; // ผลล่าสุดของ /admin/overview
 async function loadOverview() {
-  const o = await api('/admin/overview');
-  lineBadge(o.line);
-  const c = o.counts;
-  $('#admin-kpis').innerHTML = [
-    ['รอตรวจ', c.needs_review || 0, '🕵️'], ['เผยแพร่', c.published || 0, '✅'],
-    ['AI วันนี้ (tokens)', Number(o.usage_today?.tokens || 0), '✦'], ['AI', o.ai_enabled ? 'พร้อม' : 'ยังไม่ตั้งค่า', '🔑'],
-  ].map(([k, v, i]) => `<div class="kpi glass"><span class="kpi__icon">${i}</span><span class="kpi__label">${k}</span><strong class="kpi__value" style="font-size:1.6rem">${typeof v === 'number' ? v.toLocaleString('th-TH') : v}</strong></div>`).join('');
-  return o;
+  overview = await api('/admin/overview');
+  lineBadge(overview.line);
+  return overview;
 }
 
 async function renderPostings(status) {
@@ -539,14 +550,42 @@ async function renderPayments() {
   });
 }
 
-// หน้าแรก (ใบ 01): ตัวเลขภาพรวมเดิม + ทางลัดไปทุกหมวด ใบ 02 จะเปลี่ยนเป็นการ์ด "งานที่ต้องทำ"
+// หน้าแรก "งานที่ต้องทำ": การ์ดงานค้าง (กดแล้วไปหน้านั้น) + สถานะระบบสั้นๆ
+const fmtTime = (t) => (t ? String(t).replace('T', ' ').slice(0, 16) : '');
+function harvestText(h) {
+  if (!h) return 'ยังไม่เคยดึง';
+  if (h.status === 'running') return `⏳ กำลังดึง (เริ่ม ${esc(fmtTime(h.started_at))})`;
+  if (h.status === 'error') return `⚠ ล้มเหลว ${esc(fmtTime(h.started_at))}${h.error ? ` · ${esc(h.error)}` : ''}`;
+  return `✅ สำเร็จ ${esc(fmtTime(h.finished_at || h.started_at))}`;
+}
+
 async function renderHome() {
-  await loadOverview();
+  const o = await loadOverview();
   if (route.id !== 'home') return; // เปิดเมนูอื่นไปแล้วระหว่างรอ: ไม่เขียนทับหน้านั้น
-  body.innerHTML = `<div class="admin-quick">${MENU.filter((g) => g.group !== 'ภาพรวม').map(({ group, items }) => `<section class="card admin-quick__group">
-      <h2>${esc(group)}</h2>
-      <ul>${items.map((it) => `<li><a href="#${it.id}"><span aria-hidden="true">${it.icon}</span> ${esc(it.label)}</a></li>`).join('')}</ul>
-    </section>`).join('')}</div>`;
+  const todo = o.todo || {};
+  const total = TODO_CARDS.reduce((n, c) => n + Number(todo[c.key] || 0), 0);
+  const cards = TODO_CARDS.map((c) => {
+    const n = Number(todo[c.key] || 0);
+    return `<a class="todo-card todo-card--${c.tone}${n ? '' : ' is-zero'}" data-todo="${c.key}" href="${c.href}" aria-label="${esc(c.label)} ${n} รายการ">
+      <span class="todo-card__icon" aria-hidden="true">${c.icon}</span>
+      <strong class="todo-card__count">${n.toLocaleString('th-TH')}</strong>
+      <span class="todo-card__label">${esc(c.label)}</span>
+      <span class="todo-card__hint small">${n ? esc(c.hint || 'ไปจัดการ →') : 'ไม่มีงานค้าง'}</span>
+    </a>`;
+  }).join('');
+  const row = (label, value, href, linkText) => `<li><span class="sys-status__label">${label}</span><span class="sys-status__value">${value}</span><a href="${href}">${linkText}</a></li>`;
+  body.innerHTML = `
+    ${total ? '' : '<div class="card todo-empty"><strong>วันนี้ไม่มีงานค้าง 🎉</strong><p class="small muted">งานใหม่จะขึ้นที่นี่และเป็นตัวเลขข้างเมนู</p></div>'}
+    <section aria-label="งานที่ต้องทำ" class="todo-grid">${cards}</section>
+    <section class="card sys-status" aria-label="สถานะระบบ">
+      <h2>สถานะระบบ</h2>
+      <ul>
+        ${row('AI (MiniMax)', o.ai_enabled ? '✅ พร้อม' : '⚠ ยังไม่ตั้งค่า', '#settings', 'ตั้งค่า')}
+        ${row('token วันนี้', Number(o.usage_today?.tokens || 0).toLocaleString('th-TH'), '#system', 'ดูการใช้ AI')}
+        ${row('ดึงประกาศล่าสุด', harvestText(o.harvest_last), '#harvest', 'ไปที่ดึงประกาศ')}
+        ${row('ระบบชำระเงิน', o.billing_enabled ? '✅ เปิดรับชำระแล้ว' : '⚠ ยังไม่ตั้งค่า', '#settings', 'ตั้งค่า')}
+      </ul>
+    </section>`;
 }
 
 const postingChips = (status) => `<div class="admin-substatus" role="group" aria-label="สถานะประกาศ">${POSTING_STATUSES.map((s) => `<button type="button" class="chip chip--btn" data-posting-status="${s}" aria-pressed="${s === status}">${POSTING_STATUS_LABEL[s]}</button>`).join('')}</div>`;
@@ -555,7 +594,6 @@ async function render() {
   // การ์ดดึงประกาศ ฟอร์มเพิ่มประกาศ และตัวเลขภาพรวม อยู่เฉพาะหน้าของตัวเอง
   $('#harvest').hidden = route.id !== 'harvest';
   $('#add-pane').hidden = route.id !== 'add';
-  $('#admin-kpis').hidden = route.id !== 'home';
   body.innerHTML = ['harvest', 'add'].includes(route.id) ? '' : '<div class="skel"></div>';
   try {
     if (route.id === 'home') await renderHome();

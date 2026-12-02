@@ -136,4 +136,69 @@ test('มือถือ: ☰ เปิดลิ้นชัก ปิดได�
   await page.context().close();
 });
 
+
+// ---------------- ใบ 02: หน้าแรก "งานที่ต้องทำ" ----------------
+import Database from 'better-sqlite3';
+
+const sql = (q, ...args) => { const d = new Database(srv.env.DB_FILE); try { return d.prepare(q).run(...args); } finally { d.close(); } };
+const overview = (page) => page.evaluate(async () => (await (await fetch('/api/admin/overview', { headers: { 'X-Requested-With': 'fetch' } })).json()).data);
+
+test('หน้าแรก: ไม่มีงานค้างแสดง "วันนี้ไม่มีงานค้าง" และไม่มีตัวเลข 4 ช่องแบบเดิม', async () => {
+  const page = await open();
+  await page.goto(`${srv.base}/admin.html#home`);
+  await ready(page, 'home');
+  const todo = (await overview(page)).todo;
+  assert.equal(Object.values(todo).reduce((a, b) => a + b, 0), 0, `ฐานข้อมูลตั้งต้นต้องไม่มีงานค้าง: ${JSON.stringify(todo)}`);
+  assert.match(await page.locator('#tab-body').textContent(), /วันนี้ไม่มีงานค้าง/);
+  assert.equal(await page.locator('#admin-kpis').count(), 0);
+  assert.equal(await page.locator('.todo-card').count(), 10);
+  assert.equal(await page.locator('.todo-card.is-zero').count(), 10);
+  await page.context().close();
+});
+
+test('หน้าแรก: การ์ดงานค้างแสดงตัวเลขตรงกับข้อมูล และกดแล้วไปหน้าที่ถูก', async () => {
+  const ts = new Date().toISOString().slice(0, 19).replace('T', ' ');
+  for (let i = 1; i <= 2; i++) sql("INSERT INTO job_postings (slug, source_url, source_hash, title, status) VALUES (?, ?, ?, ?, 'needs_review')", `e2e-${i}`, `https://e2e.test/${i}`, `e2e-h${i}`, `ประกาศทดสอบ ${i}`);
+  sql("INSERT INTO line_contacts (line_user_id, unread, handoff_at, last_message_at) VALUES ('Ue2e', 1, ?, ?)", ts, ts);
+  const page = await open();
+  await page.goto(`${srv.base}/admin.html#home`);
+  await ready(page, 'home');
+  const todo = (await overview(page)).todo;
+  const card = (key) => page.locator(`.todo-card[data-todo="${key}"]`);
+  for (const [key, n] of Object.entries(todo)) {
+    assert.equal((await card(key).locator('.todo-card__count').textContent()).trim(), String(n), key);
+    assert.equal(await card(key).evaluate((el) => el.classList.contains('is-zero')), n === 0, key);
+  }
+  assert.equal(todo.postings_review, 2);
+  assert.equal(todo.line_handoff, 1);
+  assert.doesNotMatch(await page.locator('#tab-body').textContent(), /วันนี้ไม่มีงานค้าง/);
+  assert.match(await card('questions_review').textContent(), /ไม่มีงานค้าง/);
+  const go = { postings_review: '#postings/needs_review', postings_error: '#postings/error', line_handoff: '#line', line_unread: '#line', payments_failed: '#payments',
+    stories_pending: '#community', stories_verify: '#community', comments_pending: '#community', reports_open: '#community', questions_review: '#questions' };
+  for (const [key, href] of Object.entries(go)) assert.equal(await card(key).getAttribute('href'), href, key);
+  await card('postings_review').click();
+  await ready(page, 'postings');
+  assert.equal(await hash(page), '#postings/needs_review');
+  assert.equal(await page.locator('table tbody tr').count(), 2);
+  await page.context().close();
+});
+
+test('หน้าแรก: สถานะระบบ (AI, token วันนี้, ดึงประกาศล่าสุด, ระบบชำระเงิน) พร้อมลิงก์', async () => {
+  const page = await open();
+  await page.goto(`${srv.base}/admin.html#home`);
+  await ready(page, 'home');
+  const status = page.locator('.sys-status');
+  const text = await status.textContent();
+  assert.match(text, /AI[\s\S]*ยังไม่ตั้งค่า/);
+  assert.match(text, /token วันนี้/);
+  assert.match(text, /ดึงประกาศล่าสุด[\s\S]*ยังไม่เคยดึง/);
+  assert.match(text, /ระบบชำระเงิน[\s\S]*ยังไม่ตั้งค่า/);
+  for (const href of ['#settings', '#system', '#harvest']) assert.ok(await status.locator(`a[href="${href}"]`).count() >= 1, href);
+  sql("INSERT INTO cron_runs (job, status, started_at, finished_at, message) VALUES ('harvest', 'error', ?, ?, ?)", '2026-12-01 09:00:00', '2026-12-01 09:05:00', JSON.stringify({ status: 'error', phase: 'done', started_at: '2026-12-01 09:00:00', log: ['เริ่ม', 'เข้าเว็บไม่ได้'] }));
+  await page.reload();
+  await ready(page, 'home');
+  assert.match(await status.textContent(), /ล้มเหลว[\s\S]*เข้าเว็บไม่ได้/);
+  await page.context().close();
+});
+
 test('ไม่มีข้อผิดพลาด JavaScript บนหน้า admin', () => assert.deepEqual(errors, []));

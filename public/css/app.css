@@ -1181,3 +1181,36 @@ html, body { max-width: 100%; overflow-x: hidden; }
   .admin-drawer-open { overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) { .admin-nav { transition: none !important; } }
+
+/* หน้าแรกหลังบ้าน "งานที่ต้องทำ" */
+.todo-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); margin-bottom: 18px; }
+.todo-card { position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto auto; column-gap: 10px; align-items: center; padding: 14px 16px; border-radius: 18px; background: var(--surface-strong); border: 1px solid var(--border); box-shadow: var(--shadow-sm); color: var(--text); text-decoration: none; transition: transform .15s ease, box-shadow .15s ease; }
+.todo-card:hover { text-decoration: none; transform: translateY(-2px); box-shadow: var(--shadow); }
+.todo-card:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.todo-card__icon { grid-row: 1 / span 2; font-size: 1.5rem; }
+.todo-card__count { font-size: 1.7rem; line-height: 1.1; font-weight: 700; }
+.todo-card__label { grid-column: 2; font-weight: 600; font-size: .92rem; }
+.todo-card__hint { grid-column: 1 / -1; margin-top: 6px; color: var(--muted); }
+.todo-card--warn:not(.is-zero) { border-color: color-mix(in srgb, var(--warn) 55%, transparent); background: linear-gradient(var(--warn-bg), var(--warn-bg)) padding-box, var(--surface-strong); }
+.todo-card--warn:not(.is-zero) .todo-card__count { color: var(--warn); }
+.todo-card--danger:not(.is-zero) { border-color: color-mix(in srgb, var(--danger) 55%, transparent); background: linear-gradient(var(--danger-bg), var(--danger-bg)) padding-box, var(--surface-strong); }
+.todo-card--danger:not(.is-zero) .todo-card__count { color: var(--danger); }
+.todo-card.is-zero { opacity: .6; box-shadow: none; }
+.todo-card.is-zero .todo-card__count { color: var(--muted); }
+.todo-empty { margin-bottom: 14px; text-align: center; }
+.todo-empty p { margin: 4px 0 0; }
+.sys-status h2 { font-size: 1.05rem; margin: 0 0 8px; }
+.sys-status ul { list-style: none; margin: 0; padding: 0; display: grid; }
+.sys-status li { display: grid; grid-template-columns: 150px 1fr auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border); }
+.sys-status li:first-child { border-top: 0; }
+.sys-status__label { color: var(--muted); font-size: .9rem; }
+.sys-status__value { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.sys-status a { font-size: .88rem; white-space: nowrap; }
+@media (max-width: 599px) {
+  .todo-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .todo-card { padding: 12px; }
+  .todo-card__count { font-size: 1.4rem; }
+  .sys-status li { grid-template-columns: 1fr auto; }
+  .sys-status__value { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (prefers-reduced-motion: reduce) { .todo-card { transition: none; } .todo-card:hover { transform: none; } }

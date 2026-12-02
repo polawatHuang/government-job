@@ -11,7 +11,8 @@ import { aiEnabled } from '../ai/minimax.js';
 import { parseJson, todayBangkok } from '../lib/util.js';
 import { generateQuestions, insertManualQuestion, QuestionInput, questionHash, verifyQuestion } from '../services/questions.js';
 import { grantSubscription, purchasablePlans } from '../services/plans.js';
-import { paymentView } from '../services/billing.js';
+import { billingEnabled, paymentView } from '../services/billing.js';
+import { harvestLast, todoCounts } from '../services/admin-overview.js';
 import { onStatusChange, serializeStory } from '../services/stories.js';
 import { deleteImage, readImage } from '../services/media.js';
 import { notify } from '../services/notify.js';
@@ -20,7 +21,7 @@ import { smtp } from '../services/mailer.js';
 import * as webpush from 'web-push';
 import { chat, chatJson as chatJsonAi } from '../ai/minimax.js';
 import { legalDraftMessages } from '../ai/prompts.js';
-import { chatThread, deleteChat, inboxCounts, listChats, mediaMessage, sendAsAdmin, updateChat } from '../services/line-inbox.js';
+import { chatThread, deleteChat, listChats, mediaMessage, sendAsAdmin, updateChat } from '../services/line-inbox.js';
 import { getContent, lineEnabled } from '../services/line-api.js';
 import { adminListNews, createNews, updateNews } from '../services/news.js';
 
@@ -37,7 +38,9 @@ r.get('/overview', ah(async (_req, res) => {
     .select(db.raw('COUNT(*) as calls'), db.raw('SUM(total_tokens) as tokens'), db.raw('SUM(CASE WHEN ok THEN 0 ELSE 1 END) as errors')).first();
   const byPurpose = await db('ai_usage_log').where('created_at', '>=', since).select('purpose').sum({ tokens: 'total_tokens' }).count({ calls: 'id' }).groupBy('purpose');
   const runs = await db('cron_runs').orderBy('id', 'desc').limit(15);
-  ok(res, { counts, ai_enabled: aiEnabled(), usage_today: usage, usage_by_purpose: byPurpose, cron_runs: runs, line: await inboxCounts() });
+  const [todo, harvest] = await Promise.all([todoCounts(), harvestLast()]);
+  ok(res, { counts, ai_enabled: aiEnabled(), usage_today: usage, usage_by_purpose: byPurpose, cron_runs: runs, line: { unread: todo.line_unread, handoff: todo.line_handoff },
+    todo, harvest_last: harvest, billing_enabled: billingEnabled() });
 }));
 
 // ---------------- ข่าวสาร ----------------
