@@ -37,3 +37,53 @@ for (const [label, opts] of [['PC', { viewport: { width: 1440, height: 800 } }],
     await page.context().close();
   });
 }
+
+// ---------------- แถบค้นหากินพื้นที่สูงไม่เกินครึ่งของแบบเดิม (เดิม 139px ทุกขนาดจอ) ----------------
+const OLD_HEIGHT = 139;
+const headBox = (page) => page.evaluate(() => {
+  const r = document.querySelector('.search-head').getBoundingClientRect();
+  const header = document.querySelector('.header').getBoundingClientRect();
+  return { height: Math.round(r.height), bottom: Math.round(r.bottom), headerBottom: Math.round(header.bottom) };
+});
+
+for (const [label, opts] of [['PC 1440', { viewport: { width: 1440, height: 800 } }], ['แท็บเล็ต 820', { viewport: { width: 820, height: 1000 } }]]) {
+  test(`${label}: แถบค้นหาเป็นแถวเดียว สูงไม่เกินครึ่งของเดิม และปุ่มสถานะยังกดได้`, async () => {
+    const page = await (await browser.newContext(opts)).newPage();
+    await page.goto(`${srv.base}/jobs.html`);
+    await page.locator('.search-head').waitFor();
+    const { height } = await headBox(page);
+    assert.ok(height <= OLD_HEIGHT / 2, `สูง ${height}px (ต้องไม่เกิน ${OLD_HEIGHT / 2}px)`);
+    const row = await page.locator('.search-row').boundingBox();
+    const pills = await page.locator('.filter-pills').boundingBox();
+    assert.ok(Math.abs(row.y - pills.y) < row.height, 'ช่องค้นหาและปุ่มสถานะอยู่แถวเดียวกัน');
+    await page.locator('.filter-pills [data-status="open"]').click();
+    assert.equal(await page.locator('.filter-pills [data-status="open"]').getAttribute('aria-pressed'), 'true');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.context().close();
+  });
+}
+
+test('มือถือ: แถบเตี้ยลง ซ่อนเมื่อเลื่อนลงอ่าน โผล่เมื่อเลื่อนขึ้น และไม่ซ่อนขณะพิมพ์ค้นหา', async () => {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
+  await page.goto(`${srv.base}/jobs.html`);
+  await page.locator('.search-head').waitFor();
+  const top = await headBox(page);
+  assert.ok(top.height <= OLD_HEIGHT * 0.7, `ตอนอยู่บนสุดสูง ${top.height}px`);
+  // ให้หน้ายาวพอเลื่อนได้ แม้ข้อมูลตัวอย่างมีน้อย
+  await page.evaluate(() => { document.querySelector('main').style.minHeight = '4000px'; });
+  await page.mouse.wheel(0, 900);
+  await page.waitForTimeout(500);
+  let b = await headBox(page);
+  assert.ok(b.bottom <= b.headerBottom + 1, `เลื่อนลงแล้วแถบต้องหลบใต้แถบเมนู (ล่างสุด ${b.bottom} / แถบเมนู ${b.headerBottom})`);
+  await page.mouse.wheel(0, -300);
+  await page.waitForTimeout(500);
+  b = await headBox(page);
+  assert.ok(b.bottom > b.headerBottom + 30, 'เลื่อนขึ้นแล้วแถบโผล่กลับ');
+  await page.locator('#q').focus();
+  await page.evaluate(() => window.scrollBy(0, 600));
+  await page.waitForTimeout(500);
+  b = await headBox(page);
+  assert.ok(b.bottom > b.headerBottom + 30, 'กำลังพิมพ์ค้นหาอยู่ แถบต้องไม่ซ่อน');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.context().close();
+});

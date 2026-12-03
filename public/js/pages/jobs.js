@@ -204,3 +204,23 @@ if (me) {
 }
 
 if (params.get('near') === '1') enableNear(); else search();
+
+// มือถือ: เลื่อนลงอ่านแล้วแถบค้นหาหลบไปใต้แถบเมนู เลื่อนขึ้นแล้วโผล่กลับ (ไม่หลบขณะพิมพ์ค้นหา)
+{
+  const head = document.querySelector('.search-head');
+  const phone = matchMedia('(max-width: 759px)');
+  let lastY = scrollY;
+  let ticking = false;
+  const update = () => {
+    ticking = false;
+    const y = scrollY;
+    const typing = head.contains(document.activeElement);
+    if (!phone.matches || typing || y < 120) head.classList.remove('is-tucked');
+    else if (y > lastY + 6) head.classList.add('is-tucked');
+    else if (y < lastY - 6) head.classList.remove('is-tucked');
+    if (Math.abs(y - lastY) > 6 || y < 120) lastY = y;
+  };
+  addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+  head.addEventListener('focusin', () => head.classList.remove('is-tucked'));
+}
+
